@@ -16,6 +16,10 @@ const SCORE_ITEMS = [
   { key: 'grammatical_range', label: 'GA', color: '#f06423' }
 ];
 
+const ROUNDING_NOTE =
+  'Điểm từng kỹ năng sẽ được làm tròn xuống, đối với điểm overall mới được làm tròn lên';
+const APPRECIATION_TEXT = 'Highly appreciate your hard work and effort';
+
 const CRITERIA_ITEMS = [
   { key: 'task_response', title: 'Task Response' },
   { key: 'coherence_cohesion', title: 'Coherence and Cohesion' },
@@ -94,6 +98,33 @@ const formatTime = (seconds = 0) => {
   return `${hours.toString().padStart(2, '0')}:${minutes
     .toString()
     .padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+};
+
+const formatDurationVi = (seconds = 0) => {
+  const safeSeconds = Math.max(0, Number(seconds) || 0);
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainingSeconds = safeSeconds % 60;
+
+  return `${hours.toString().padStart(2, '0')} giờ ${minutes
+    .toString()
+    .padStart(2, '0')} phút ${remainingSeconds.toString().padStart(2, '0')} giây`;
+};
+
+const formatDateTime = (value) => {
+  if (!value) return '';
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(date);
 };
 
 const formatBand = (score) => {
@@ -232,6 +263,8 @@ const normalizeWritingTasks = (result, feedback) => {
     ...entry,
     promptHtml: entry.promptHtml || formatPromptHtml(entry.prompt),
     scores: index === 0 ? feedback?.scores || {} : {},
+    rawTaskScore: index === 0 ? feedback?.raw_task_score ?? null : null,
+    roundedTaskScore: index === 0 ? feedback?.rounded_task_score ?? null : null,
     teacherNote: index === 0 ? feedback?.teacher_note || '' : '',
     criteria: index === 0 ? feedback?.criteria || [] : [],
     details: index === 0 ? feedback?.details || [] : []
@@ -292,7 +325,194 @@ const getTaskOverallScore = (task) =>
   task?.roundedTaskScore ??
   task?.rounded_task_score ??
   task?.scores?.rounded_task_score ??
-  task?.scores?.overall;
+  task?.scores?.overall ??
+  task?.scores?.task_score;
+
+const getOverallScore = (feedback, result) =>
+  feedback?.overall_score ?? feedback?.scores?.overall ?? result?.score ?? null;
+
+const getTaskDisplayScores = (task, feedback, result) => ({
+  ...(task?.scores || {}),
+  overall: getTaskOverallScore(task) ?? getOverallScore(feedback, result)
+});
+
+const normalizePdfText = (value) =>
+  stripHtml(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E]/g, '')
+    .trim();
+
+const appendPdfSection = (lines, title, body) => {
+  const content = normalizePdfText(body);
+
+  if (!content) return;
+
+  lines.push(title);
+  content.split(/\n+/).forEach((line) => lines.push(line));
+  lines.push('');
+};
+
+const buildWritingReportLines = ({ completedAt, feedback, overallScore, result, tasks }) => {
+  const lines = [
+    'IELTS Writing Report',
+    getResultTitle(result),
+    completedAt ? `Completed at: ${completedAt}` : '',
+    `Overall score: ${formatBand(overallScore)}`,
+    ''
+  ].filter(Boolean);
+
+  const teacherNote = stripHtml(feedback?.teacher_note);
+  if (teacherNote) {
+    appendPdfSection(lines, 'Teacher note:', teacherNote);
+  }
+
+  tasks.forEach((task, index) => {
+    const taskNumber = task.taskNumber || index + 1;
+    const scores = getTaskDisplayScores(task, feedback, result);
+
+    lines.push(`Writing Task ${taskNumber}`);
+    lines.push(
+      `Band: ${formatBand(scores.overall)} | TA/TR: ${formatBand(
+        scores.task_response
+      )} | CC: ${formatBand(scores.coherence_cohesion)} | LR: ${formatBand(
+        scores.lexical_resource
+      )} | GA: ${formatBand(scores.grammatical_range)}`
+    );
+    lines.push('');
+
+    appendPdfSection(lines, 'Prompt:', task.prompt || stripHtml(task.promptHtml));
+    appendPdfSection(lines, 'Student answer:', task.text);
+
+    const criteria = normalizeCriteria(task);
+    if (criteria.length > 0) {
+      lines.push('Teacher feedback:');
+      criteria.forEach((criterion) => {
+        lines.push(`- ${normalizePdfText(criterion.title)}`);
+        if (criterion.strengths) lines.push(`  Strengths: ${normalizePdfText(criterion.strengths)}`);
+        if (criterion.weaknesses) lines.push(`  Weaknesses: ${normalizePdfText(criterion.weaknesses)}`);
+      });
+      lines.push('');
+    }
+
+    const details = normalizeDetails(task);
+    if (details.length > 0) {
+      lines.push('Detail corrections:');
+      details.forEach((detail, detailIndex) => {
+        lines.push(`${detailIndex + 1}. ${normalizePdfText(detail.original)}`);
+        if (detail.explanation) lines.push(`   Explanation: ${normalizePdfText(detail.explanation)}`);
+        if (detail.correction) lines.push(`   Correction: ${normalizePdfText(detail.correction)}`);
+      });
+      lines.push('');
+    }
+  });
+
+  return lines;
+};
+
+const escapePdfString = (value) =>
+  normalizePdfText(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+
+const createWritingReportPdfBlob = (lines) => {
+  const pageWidth = 595;
+  const pageHeight = 842;
+  const marginX = 48;
+  const startY = 794;
+  const lineHeight = 15;
+  const maxLinesPerPage = 48;
+  const pages = [];
+
+  for (let index = 0; index < lines.length; index += maxLinesPerPage) {
+    pages.push(lines.slice(index, index + maxLinesPerPage));
+  }
+
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${pages.map((_, index) => `${3 + index * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`
+  ];
+
+  pages.forEach((pageLines, index) => {
+    const pageObjectNumber = 3 + index * 2;
+    const contentObjectNumber = pageObjectNumber + 1;
+    const stream = [
+      'BT',
+      '/F1 10 Tf',
+      `${marginX} ${startY} Td`,
+      ...pageLines.flatMap((line, lineIndex) => [
+        lineIndex === 0 ? '' : `0 -${lineHeight} Td`,
+        `(${escapePdfString(line)}) Tj`
+      ]).filter(Boolean),
+      'ET'
+    ].join('\n');
+
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents ${contentObjectNumber} 0 R >>`
+    );
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  offsets.slice(1).forEach((offset) => {
+    pdf += `${offset.toString().padStart(10, '0')} 00000 n \n`;
+  });
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+  return new Blob([pdf], { type: 'application/pdf' });
+};
+
+const formatFileSize = (bytes = 0) => {
+  const safeBytes = Math.max(0, Number(bytes) || 0);
+
+  if (safeBytes < 1024) {
+    return `${safeBytes} B`;
+  }
+
+  const kilobytes = safeBytes / 1024;
+  if (kilobytes < 1024) {
+    return `${kilobytes >= 10 ? kilobytes.toFixed(0) : kilobytes.toFixed(1)} KB`;
+  }
+
+  const megabytes = kilobytes / 1024;
+
+  return `${megabytes >= 10 ? megabytes.toFixed(0) : megabytes.toFixed(1)} MB`;
+};
+
+const downloadBlob = (blob, fileName) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const getReportFileName = (result) => {
+  const sourceDate = new Date(result?.graded_at || result?.created_at || Date.now());
+  const datePart = Number.isNaN(sourceDate.getTime())
+    ? 'writing'
+    : [
+        sourceDate.getDate().toString().padStart(2, '0'),
+        (sourceDate.getMonth() + 1).toString().padStart(2, '0'),
+        sourceDate.getFullYear()
+      ].join('');
+
+  return `IELTS_Writing_Report_${datePart}.pdf`;
+};
 
 const ScoreCard = ({ item, score }) => (
   <div
@@ -329,37 +549,359 @@ const AccordionHeader = ({ index, title, open, onClick }) => (
   </button>
 );
 
-const WritingFeedbackResult = ({ result }) => {
-  const navigate = useNavigate();
-  const feedback = useMemo(() => parseWritingFeedback(result?.writing_feedback) || {}, [result]);
-  const tasks = useMemo(() => normalizeWritingTasks(result, feedback), [result, feedback]);
-  const [activeTaskIndex, setActiveTaskIndex] = useState(0);
-  const [activeDetailIndex, setActiveDetailIndex] = useState(0);
-  const [openSections, setOpenSections] = useState({ overall: true, detail: true });
+const DownloadReportModal = ({
+  fileName,
+  fileSizeLabel,
+  isSuccess,
+  overallScore,
+  onClose,
+  onDownload
+}) => (
+  <div className="writing-feedback__download-backdrop" role="presentation">
+    <section
+      className={`writing-feedback__download-modal ${isSuccess ? 'is-success' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tải xuống báo cáo bài làm Writing"
+    >
+      <button
+        type="button"
+        className="writing-feedback__download-close"
+        aria-label="Đóng"
+        onClick={onClose}
+      >
+        ×
+      </button>
+      <div className="writing-feedback__download-file-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <path
+            d="M17.5 2.333H7a2.333 2.333 0 0 0-2.333 2.333v18.667A2.333 2.333 0 0 0 7 25.667h14a2.333 2.333 0 0 0 2.333-2.334V8.167L17.5 2.333Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16.333 2.333V7a2.333 2.333 0 0 0 2.334 2.333h4.666"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path d="M11.667 10.5H9.333" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          <path d="M18.667 15.167H9.333" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          <path d="M18.667 19.833H9.333" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        </svg>
+        <span>PDF</span>
+      </div>
+      <h3>Báo cáo bài làm Writing</h3>
+      <p className="writing-feedback__download-name">{fileName}</p>
+      <p className="writing-feedback__download-meta">
+        <span>Tổng điểm</span>
+        <strong>{formatBand(overallScore)}</strong>
+        <span>•</span>
+        <span>{fileSizeLabel}</span>
+      </p>
+      <div className="writing-feedback__download-divider" />
+      <p
+        className={`writing-feedback__download-state ${
+          isSuccess ? 'writing-feedback__download-state--success' : ''
+        }`}
+      >
+        {isSuccess ? 'Tải xuống thành công!' : 'File sẽ được tải về thiết bị của bạn'}
+      </p>
+      <div className="writing-feedback__download-actions">
+        <button
+          type="button"
+          className={`writing-feedback__download-primary ${isSuccess ? 'is-success' : ''}`}
+          onClick={isSuccess ? onClose : onDownload}
+        >
+          {isSuccess ? 'Đã tải xuống' : 'Tải xuống bài làm'}
+        </button>
+        <button type="button" className="writing-feedback__download-secondary" onClick={onClose}>
+          {isSuccess ? 'Đóng' : 'Hủy'}
+        </button>
+      </div>
+    </section>
+  </div>
+);
 
-  const activeTask = tasks[activeTaskIndex] || EMPTY_TASK;
-  const details = useMemo(() => normalizeDetails(activeTask), [activeTask]);
-  const criteria = useMemo(() => normalizeCriteria(activeTask), [activeTask]);
-  const scoreNote =
-    stripHtml(feedback?.teacher_note) || 'Highly appreciate your hard work and effort';
-  const scores = {
-    ...(activeTask?.scores || {}),
-    overall:
-      getTaskOverallScore(activeTask) ??
-      feedback?.overall_score ??
-      feedback?.scores?.overall ??
-      result?.score
+const WritingSummaryCard = ({ tasks, feedback, result }) => {
+  const [downloadState, setDownloadState] = useState(null);
+  const overallScore = getOverallScore(feedback, result);
+  const completedAt = formatDateTime(result?.created_at || result?.graded_at || feedback?.graded_at);
+  const reportFileName = getReportFileName(result);
+  const isDownloadSuccess = downloadState === 'success';
+  const reportLines = useMemo(
+    () =>
+      buildWritingReportLines({
+        completedAt,
+        feedback,
+        overallScore,
+        result,
+        tasks
+      }),
+    [completedAt, feedback, overallScore, result, tasks]
+  );
+  const reportBlob = useMemo(() => createWritingReportPdfBlob(reportLines), [reportLines]);
+  const reportFileSizeLabel = formatFileSize(reportBlob.size);
+  const handleDownloadReport = () => {
+    downloadBlob(reportBlob, reportFileName);
+    setDownloadState('success');
   };
+
+  return (
+    <section className="writing-feedback__summary-card">
+      <div className="writing-feedback__completion-copy">
+        {completedAt && (
+          <p>
+            Hoàn thành lúc: <strong>{completedAt}</strong>
+          </p>
+        )}
+        <p>
+          Chúc mừng bạn đã hoàn thành bài thi trong{' '}
+          <strong className="writing-feedback__duration-pill">
+            {formatDurationVi(result?.time_spent)}
+          </strong>
+          !
+        </p>
+      </div>
+
+      <div className="writing-feedback__summary-panel">
+        <div className="writing-feedback__summary-heading">
+          <h2>Kết quả Writing tổng hợp</h2>
+          <span />
+        </div>
+        <div className="writing-feedback__summary-grid">
+          <div className="writing-feedback__summary-score">
+            <div className="writing-feedback__overall-chart">
+              <div
+                className="writing-feedback__overall-ring"
+                style={{ '--score-degrees': getScoreDegrees(overallScore) }}
+                aria-hidden="true"
+              >
+                <span>
+                  <em>Điểm</em>
+                  <strong>{formatBand(overallScore)}</strong>
+                </span>
+              </div>
+            </div>
+            <div className="writing-feedback__summary-breakdown">
+              <p>Điểm từng phần</p>
+              {tasks.map((task, index) => (
+                <div className="writing-feedback__summary-row" key={`${task.key}-summary`}>
+                  <span>Writing Task {task.taskNumber || index + 1}</span>
+                  <strong>{formatBand(getTaskOverallScore(task))}</strong>
+                </div>
+              ))}
+              <div className="writing-feedback__summary-row writing-feedback__summary-row--total">
+                <span>Điểm Writing tổng</span>
+                <strong>{formatBand(overallScore)}</strong>
+              </div>
+            </div>
+          </div>
+
+          <aside className="writing-feedback__formula-card" aria-label="Công thức tính điểm">
+            <h3>Công thức tính điểm</h3>
+            <div className="writing-feedback__formula-list">
+              <p>Điểm Task 1 = (tiêu chí 1 + 2 + 3 + 4) / 4</p>
+              <p>Điểm Task 2 = (tiêu chí 1 + 2 + 3 + 4) / 4</p>
+              <p>Điểm Writing tổng = (Task 1 + Task 2 × 2) / 3</p>
+            </div>
+            <p className="writing-feedback__formula-note">* {ROUNDING_NOTE}</p>
+          </aside>
+        </div>
+
+        <div className="writing-feedback__summary-divider" />
+        <p className="writing-feedback__summary-message">{APPRECIATION_TEXT} 🎉</p>
+        <button
+          type="button"
+          className="writing-feedback__summary-download"
+          onClick={() => setDownloadState('confirm')}
+        >
+          Tải xuống bài làm
+        </button>
+      </div>
+
+      {downloadState && (
+        <DownloadReportModal
+          fileName={reportFileName}
+          fileSizeLabel={reportFileSizeLabel}
+          isSuccess={isDownloadSuccess}
+          overallScore={overallScore}
+          onClose={() => setDownloadState(null)}
+          onDownload={handleDownloadReport}
+        />
+      )}
+    </section>
+  );
+};
+
+const WritingTaskFeedbackSection = ({
+  task,
+  index,
+  feedback,
+  result,
+  openSections,
+  activeDetailIndex,
+  onSelectDetail,
+  onToggleSection
+}) => {
+  const details = normalizeDetails(task);
+  const criteria = normalizeCriteria(task);
+  const scores = getTaskDisplayScores(task, feedback, result);
   const highlightedDetails =
     activeDetailIndex === null || !details[activeDetailIndex]
       ? []
       : [details[activeDetailIndex]];
+  const taskNumber = task.taskNumber || index + 1;
+
+  return (
+    <section
+      className="writing-feedback__task-section"
+      id={`writing-feedback-task-${taskNumber}`}
+    >
+      <h2 className="writing-feedback__task-heading">Writing Task {taskNumber}</h2>
+
+      <section className="writing-feedback__score-note">
+        <p>{ROUNDING_NOTE}</p>
+        <p>{APPRECIATION_TEXT}</p>
+      </section>
+
+      <section className="writing-feedback__scores" aria-label={`Writing Task ${taskNumber} band scores`}>
+        {SCORE_ITEMS.map((item) => (
+          <ScoreCard key={item.key} item={item} score={scores[item.key]} />
+        ))}
+      </section>
+
+      <section className="writing-feedback__body">
+        <article className="writing-feedback__essay-panel">
+          <div className="writing-feedback__essay">
+            {task.promptHtml && (
+              <div
+                className="writing-feedback__prompt-card"
+                dangerouslySetInnerHTML={{ __html: task.promptHtml }}
+              />
+            )}
+
+            {splitParagraphs(task.text).map((paragraph, paragraphIndex) => (
+              <p key={`${task.key}-${paragraphIndex}`}>
+                {renderHighlightedText(paragraph, highlightedDetails)}
+              </p>
+            ))}
+          </div>
+        </article>
+
+        <aside className="writing-feedback__review-panel">
+          <section className="writing-feedback__accordion">
+            <AccordionHeader
+              index={1}
+              title="Overall"
+              open={openSections.overall}
+              onClick={() => onToggleSection('overall')}
+            />
+            {openSections.overall && (
+              <div className="writing-feedback__accordion-content">
+                {task.teacherNote && (
+                  <div className="writing-feedback__task-note">
+                    {task.teacherNote}
+                  </div>
+                )}
+                {criteria.map((criterion) => (
+                  <div className="writing-feedback__criterion-card" key={criterion.key}>
+                    <h3>{criterion.title}</h3>
+                    <ul>
+                      {criterion.strengths && (
+                        <li>
+                          <strong className="writing-feedback__positive">Điểm mạnh: </strong>
+                          {criterion.strengths}
+                        </li>
+                      )}
+                      {criterion.weaknesses && (
+                        <li>
+                          <strong className="writing-feedback__negative">Điểm yếu: </strong>
+                          {criterion.weaknesses}
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="writing-feedback__accordion">
+            <AccordionHeader
+              index={2}
+              title="Detail"
+              open={openSections.detail}
+              onClick={() => onToggleSection('detail')}
+            />
+            {openSections.detail && (
+              <div className="writing-feedback__detail-list">
+                {details.map((detail, detailIndex) => (
+                  <button
+                    type="button"
+                    className={`writing-feedback__detail-card ${
+                      detailIndex === activeDetailIndex ? 'is-active' : ''
+                    }`}
+                    key={`${detail.original}-${detailIndex}`}
+                    onClick={() => onSelectDetail(task.key, detailIndex)}
+                  >
+                    {detail.original && <span>{detail.original}</span>}
+                    <ul>
+                      {detail.explanation && (
+                        <li>
+                          <strong>Giải thích:</strong> {detail.explanation}
+                        </li>
+                      )}
+                      {detail.correction && (
+                        <li>
+                          <strong>Cách sửa:</strong> {detail.correction}
+                        </li>
+                      )}
+                    </ul>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </aside>
+      </section>
+    </section>
+  );
+};
+
+const WritingFeedbackResult = ({ result }) => {
+  const navigate = useNavigate();
+  const feedback = useMemo(() => parseWritingFeedback(result?.writing_feedback) || {}, [result]);
+  const tasks = useMemo(() => normalizeWritingTasks(result, feedback), [result, feedback]);
+  const displayTasks = tasks.length > 0 ? tasks : [EMPTY_TASK];
+  const [activeTaskIndex, setActiveTaskIndex] = useState(0);
+  const [activeDetailByTask, setActiveDetailByTask] = useState({});
+  const [openSections, setOpenSections] = useState({ overall: true, detail: true });
 
   const toggleSection = (section) => {
     setOpenSections((current) => ({
       ...current,
       [section]: !current[section]
     }));
+  };
+
+  const handleSelectDetail = (taskKey, detailIndex) => {
+    setActiveDetailByTask((current) => ({
+      ...current,
+      [taskKey]: detailIndex
+    }));
+  };
+
+  const handleFooterTaskClick = (task, index) => {
+    const taskNumber = task.taskNumber || index + 1;
+
+    setActiveTaskIndex(index);
+    document
+      .getElementById(`writing-feedback-task-${taskNumber}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
@@ -384,118 +926,28 @@ const WritingFeedbackResult = ({ result }) => {
       </header>
 
       <main className="writing-feedback__main">
-        <section className="writing-feedback__score-note">
-          <p>Điểm từng kỹ năng sẽ được làm tròn xuống, đối với điểm overall mới được làm tròn lên</p>
-          {scoreNote && <p>{scoreNote}</p>}
-        </section>
+        <WritingSummaryCard tasks={displayTasks} feedback={feedback} result={result} />
 
-        <section className="writing-feedback__scores" aria-label="Writing band scores">
-          {SCORE_ITEMS.map((item) => (
-            <ScoreCard key={item.key} item={item} score={scores[item.key]} />
-          ))}
-        </section>
-
-        <section className="writing-feedback__body">
-          <article className="writing-feedback__essay-panel">
-            <div className="writing-feedback__essay">
-              {activeTask.promptHtml && (
-                <div
-                  className="writing-feedback__prompt-card"
-                  dangerouslySetInnerHTML={{ __html: activeTask.promptHtml }}
-                />
-              )}
-
-              {splitParagraphs(activeTask.text).map((paragraph, index) => (
-                <p key={`${activeTask.key}-${index}`}>
-                  {renderHighlightedText(paragraph, highlightedDetails)}
-                </p>
-              ))}
-            </div>
-          </article>
-
-          <aside className="writing-feedback__review-panel">
-            <section className="writing-feedback__accordion">
-              <AccordionHeader
-                index={1}
-                title="Overall"
-                open={openSections.overall}
-                onClick={() => toggleSection('overall')}
-              />
-              {openSections.overall && (
-                <div className="writing-feedback__accordion-content">
-                  {activeTask.teacherNote && (
-                    <div className="writing-feedback__task-note">
-                      {activeTask.teacherNote}
-                    </div>
-                  )}
-                  {criteria.map((criterion) => (
-                    <div className="writing-feedback__criterion-card" key={criterion.key}>
-                      <h3>{criterion.title}</h3>
-                      <ul>
-                        {criterion.strengths && (
-                          <li>
-                            <strong className="writing-feedback__positive">Điểm mạnh: </strong>
-                            {criterion.strengths}
-                          </li>
-                        )}
-                        {criterion.weaknesses && (
-                          <li>
-                            <strong className="writing-feedback__negative">Điểm yếu: </strong>
-                            {criterion.weaknesses}
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="writing-feedback__accordion">
-              <AccordionHeader
-                index={2}
-                title="Detail"
-                open={openSections.detail}
-                onClick={() => toggleSection('detail')}
-              />
-              {openSections.detail && (
-                <div className="writing-feedback__detail-list">
-                  {details.map((detail, index) => (
-                    <button
-                      type="button"
-                      className={`writing-feedback__detail-card ${
-                        index === activeDetailIndex ? 'is-active' : ''
-                      }`}
-                      key={`${detail.original}-${index}`}
-                      onClick={() => setActiveDetailIndex(index)}
-                    >
-                      {detail.original && <span>{detail.original}</span>}
-                      <ul>
-                        {detail.explanation && (
-                          <li>
-                            <strong>Giải thích:</strong> {detail.explanation}
-                          </li>
-                        )}
-                        {detail.correction && (
-                          <li>
-                            <strong>Cách sửa:</strong> {detail.correction}
-                          </li>
-                        )}
-                      </ul>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          </aside>
-        </section>
+        {displayTasks.map((task, index) => (
+          <WritingTaskFeedbackSection
+            activeDetailIndex={activeDetailByTask[task.key] ?? null}
+            feedback={feedback}
+            index={index}
+            key={task.key}
+            onSelectDetail={handleSelectDetail}
+            onToggleSection={toggleSection}
+            openSections={openSections}
+            result={result}
+            task={task}
+          />
+        ))}
       </main>
 
-      {tasks.length > 1 && (
+      {displayTasks.length > 1 && (
         <footer className="test-layout__footer writing-feedback__pager">
           <div>
             <div className="test-layout__question-numbers writing-feedback__footer-tasks" aria-label="Writing tasks">
-              {tasks.map((task, index) => (
+              {displayTasks.map((task, index) => (
                 <button
                   type="button"
                   key={`${task.key}-task-footer`}
@@ -504,10 +956,7 @@ const WritingFeedbackResult = ({ result }) => {
                   }`}
                   title={task.label}
                   aria-label={task.label}
-                  onClick={() => {
-                    setActiveTaskIndex(index);
-                    setActiveDetailIndex(0);
-                  }}
+                  onClick={() => handleFooterTaskClick(task, index)}
                 >
                   {task.taskNumber || index + 1}
                 </button>
