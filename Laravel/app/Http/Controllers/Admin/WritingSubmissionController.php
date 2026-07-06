@@ -178,6 +178,7 @@ class WritingSubmissionController extends Controller
                 'question_id' => $task['question_id'] ?? null,
                 'prompt' => $task['prompt'] ?? '',
                 'answer' => $task['answer'] ?? '',
+                'answer_sections' => $task['answer_sections'] ?? [],
                 'word_count' => $this->countWords($task['answer'] ?? ''),
             ]);
         }
@@ -241,6 +242,7 @@ class WritingSubmissionController extends Controller
                 'question_id' => $questionId,
                 'prompt' => $questionPrompts[$questionId] ?? '',
                 'answer' => $text,
+                'answer_sections' => $this->normalizeAnswerSections($answer['answer_sections'] ?? []),
                 'word_count' => $this->countWords($text),
             ]);
         }
@@ -327,6 +329,21 @@ class WritingSubmissionController extends Controller
                 'correction' => trim((string) ($detail['correction'] ?? '')),
             ])
             ->filter(fn ($detail) => $detail['original'] !== '' || $detail['explanation'] !== '' || $detail['correction'] !== '')
+            ->values()
+            ->all();
+    }
+
+    private function normalizeAnswerSections(array $sections): array
+    {
+        return collect($sections)
+            ->map(fn ($section, $index) => [
+                'key' => trim((string) ($section['key'] ?? '')),
+                'label' => trim((string) ($section['label'] ?? '')),
+                'order' => (int) ($section['order'] ?? ($index + 1)),
+                'answer' => trim((string) ($section['answer'] ?? '')),
+            ])
+            ->filter(fn ($section) => $section['key'] !== '' || $section['label'] !== '' || $section['answer'] !== '')
+            ->sortBy('order')
             ->values()
             ->all();
     }

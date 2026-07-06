@@ -23,6 +23,11 @@ class TestResultController extends Controller
             'answers.*.question_id' => 'required|exists:exam_questions,id',
             'answers.*.answer_index' => 'nullable|integer|min:0',
             'answers.*.answer' => 'nullable',
+            'answers.*.answer_sections' => 'nullable|array',
+            'answers.*.answer_sections.*.key' => 'nullable|string|max:80',
+            'answers.*.answer_sections.*.label' => 'nullable|string|max:120',
+            'answers.*.answer_sections.*.order' => 'nullable|integer|min:1',
+            'answers.*.answer_sections.*.answer' => 'nullable|string',
             'all_question_ids' => 'nullable|array',
             'all_question_ids.*' => 'exists:exam_questions,id',
             'time_spent' => 'required|integer|min:0',
@@ -46,11 +51,16 @@ class TestResultController extends Controller
 
             // Tạo map câu trả lời
             $answersMap = [];
+            $answerSectionsMap = [];
             foreach ($validated['answers'] as $answerData) {
                 $questionId = $answerData['question_id'];
                 $answerIndex = $answerData['answer_index'] ?? null;
+                $mapKey = $this->answerMapKey($questionId, $answerIndex);
 
-                $answersMap[$this->answerMapKey($questionId, $answerIndex)] = $answerData['answer'] ?? null;
+                $answersMap[$mapKey] = $answerData['answer'] ?? null;
+                $answerSectionsMap[$mapKey] = $this->normalizeWritingAnswerSections(
+                    $answerData['answer_sections'] ?? []
+                );
             }
 
             // Group by section (mỗi section là 1 part)
@@ -85,6 +95,9 @@ class TestResultController extends Controller
                         'answer' => $answersMap[$this->answerMapKey($questionId, $answerIndex)]
                             ?? $answersMap[$this->answerMapKey($questionId, null)]
                             ?? null,
+                        'answer_sections' => $answerSectionsMap[$this->answerMapKey($questionId, $answerIndex)]
+                            ?? $answerSectionsMap[$this->answerMapKey($questionId, null)]
+                            ?? [],
                     ];
                 }
             }
@@ -123,6 +136,7 @@ class TestResultController extends Controller
                         'answer_index' => $answerIndex,
                         'question_number' => $index + 1, // Số thứ tự trong section
                         'user_answer' => $userAnswer,
+                        'answer_sections' => $data['answer_sections'] ?? [],
                         'correct_answer' => $correctAnswer,
                         'is_correct' => $isCorrect,
                         'part' => $partName,
@@ -696,6 +710,20 @@ class TestResultController extends Controller
         }
 
         return trim(strip_tags((string) $answer)) !== '';
+    }
+
+    private function normalizeWritingAnswerSections(array $sections): array
+    {
+        return collect($sections)
+            ->map(fn ($section, $index) => [
+                'key' => trim((string) ($section['key'] ?? '')),
+                'label' => trim((string) ($section['label'] ?? '')),
+                'order' => (int) ($section['order'] ?? ($index + 1)),
+                'answer' => trim((string) ($section['answer'] ?? '')),
+            ])
+            ->filter(fn ($section) => $section['key'] !== '' || $section['label'] !== '' || $section['answer'] !== '')
+            ->values()
+            ->all();
     }
 
     private function answerToString($answer): string

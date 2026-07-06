@@ -12,9 +12,10 @@ const TASK_TWO_ANSWER_SECTIONS = [
 ];
 
 const TASK_ONE_ANSWER_SECTIONS = [
-  TASK_TWO_ANSWER_SECTIONS[0],
+  { key: 'introduction', label: 'Introduction', minHeight: 120 },
   { key: 'overview', label: 'Overview', minHeight: 180 },
-  ...TASK_TWO_ANSWER_SECTIONS.slice(1)
+  { key: 'body_1', label: 'Body 1', minHeight: 180 },
+  { key: 'body_2', label: 'Body 2', minHeight: 180 }
 ];
 
 const WRITING_TASK_CONFIGS = {

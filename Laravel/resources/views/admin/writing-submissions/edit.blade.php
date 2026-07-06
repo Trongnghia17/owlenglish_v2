@@ -76,6 +76,10 @@
                             ['original' => '', 'explanation' => '', 'correction' => ''],
                         ];
                         $taskNumber = $task['task_number'] ?? ($taskIndex + 1);
+                        $answerSections = collect($task['answer_sections'] ?? [])
+                            ->filter(fn ($section) => !empty($section['key']) || !empty($section['label']) || !empty($section['answer']))
+                            ->sortBy('order')
+                            ->values();
                         $taskScore = $task['rounded_task_score'] ?? ($task['scores']['rounded_task_score'] ?? null);
                         $taskRawScore = $task['raw_task_score'] ?? ($task['scores']['raw_task_score'] ?? null);
                     @endphp
@@ -105,9 +109,25 @@
                                             </div>
                                         @endif
                                         <div class="writing-essay-label">Bài viết của học sinh</div>
-                                        <div class="writing-essay-preview">
-                                            {!! nl2br(e($task['answer'] ?? 'Học sinh chưa có nội dung bài viết.')) !!}
-                                        </div>
+                                        @if($answerSections->isNotEmpty())
+                                            <div class="writing-essay-section-list">
+                                                @foreach($answerSections as $answerSection)
+                                                    <div class="writing-essay-section-card">
+                                                        <div class="writing-essay-section-title">
+                                                            {{ $answerSection['order'] ?? $loop->iteration }}.
+                                                            {{ $answerSection['label'] ?? 'Section ' . $loop->iteration }}
+                                                        </div>
+                                                        <div class="writing-essay-preview writing-essay-preview--section">
+                                                            {!! nl2br(e($answerSection['answer'] ?: 'Học sinh chưa nhập phần này.')) !!}
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <div class="writing-essay-preview">
+                                                {!! nl2br(e($task['answer'] ?? 'Học sinh chưa có nội dung bài viết.')) !!}
+                                            </div>
+                                        @endif
                                     </div>
                                 </aside>
                             </div>
@@ -463,6 +483,34 @@
                 font-size: 14px;
                 line-height: 1.7;
                 white-space: normal;
+            }
+
+            .writing-essay-section-list {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+
+            .writing-essay-section-card {
+                overflow: hidden;
+                border: 1px solid #dbeafe;
+                border-radius: 12px;
+                background: #ffffff;
+            }
+
+            .writing-essay-section-title {
+                padding: 10px 14px;
+                background: rgba(4, 92, 206, 0.07);
+                color: #0537a5;
+                font-size: 14px;
+                font-weight: 800;
+            }
+
+            .writing-essay-preview--section {
+                min-height: 96px;
+                max-height: none;
+                border-radius: 0;
+                background: #ffffff;
             }
 
             .writing-prompt-preview {
