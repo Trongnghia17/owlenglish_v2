@@ -62,6 +62,10 @@ export default function ExamInstructions() {
     }
   };
   const currentSkillIcon = SKILL_ICONS[examData?.skillType] || readingIcon;
+  const instructionSkillType = examData?.skillType?.toLowerCase() || '';
+  const instructionHeaderLabel = instructionSkillType === 'speaking'
+    ? `Làm bài ${examData?.partLabel || 'Speaking'}`
+    : 'Làm bài passage 1';
   // Chuyển đổi phút sang giờ:phút
   const formatTime = (minutes) => {
     if (!minutes) return '0 phút';
@@ -102,7 +106,7 @@ export default function ExamInstructions() {
         <div className="exam-instructions-page__header-title">
           <img src={logo} alt="OWL IELTS" className="exam-instructions-page__logo" />
           <div className="exam-instructions-page__header-text">
-            <div className="exam-instructions-page__header-label">Làm bài passage 1</div>
+            <div className="exam-instructions-page__header-label">{instructionHeaderLabel}</div>
             <div className="exam-instructions-page__header-name">{examData.name}</div>
           </div>
         </div>

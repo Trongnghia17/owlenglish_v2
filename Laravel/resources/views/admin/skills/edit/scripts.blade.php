@@ -8,6 +8,7 @@
                 const exams = @json($exams);
                 const currentTestId = {{ $skill->exam_test_id }};
                 const skillType = '{{ $skill->skill_type }}'; // Get current skill type
+                const sectionLabel = skillType === 'speaking' ? 'Part' : 'Section';
                 const questionTypeOptions = @json($questionTypeOptions);
                 @php
                     $scriptSkillSlug = Str::slug($skill->skill_type);
@@ -66,6 +67,29 @@
                             </select>
                         </div>
                     `;
+                };
+                const getCheckedPartLabel = (section) => {
+                    if (skillType !== 'speaking') return '';
+
+                    const checkedPart = section.querySelector(
+                        '.filter-group[data-group-type="theo-phan"] .exam-filter-input:checked'
+                    );
+
+                    return checkedPart
+                        ?.closest('.form-check')
+                        ?.querySelector('.form-check-label')
+                        ?.textContent
+                        ?.trim() || '';
+                };
+                const getSectionDisplayLabel = (section, fallbackIndex) =>
+                    getCheckedPartLabel(section) || `${sectionLabel} ${fallbackIndex + 1}`;
+                const updateSectionHeaderLabels = (sections = document.querySelectorAll('.section-item')) => {
+                    sections.forEach((section, index) => {
+                        const headerText = section.querySelector('.card-header strong');
+                        if (headerText) {
+                            headerText.textContent = getSectionDisplayLabel(section, index);
+                        }
+                    });
                 };
 
                 // Event delegation for all button clicks
@@ -129,6 +153,13 @@
                     if (e.target.matches('.section-question-type-select')) {
                         syncSectionQuestionTypeSelect(e.target);
                     }
+
+                    if (e.target.matches('.filter-group[data-group-type="theo-phan"] .exam-filter-input')) {
+                        setTimeout(() => {
+                            updateSectionHeaderLabels();
+                            updateNavigation();
+                        }, 0);
+                    }
                 });
 
                 // Initialize on DOM ready
@@ -138,6 +169,7 @@
                     initializeAllEditors();
                     initImagePreview();
                     initBuilderNavigationScroll();
+                    updateNavigation();
                 });
 
                 // Initialize image preview
@@ -393,9 +425,9 @@
                                     <button type="button" class="btn btn-sm btn-link text-dark p-0" data-bs-toggle="collapse" data-bs-target="#section-new-${sectionIndex}">
                                         <i class="bi bi-chevron-down"></i>
                                     </button>
-                                    <strong>Section ${sectionIndex + 1}</strong>
+                                    <strong>${sectionLabel} ${sectionIndex + 1}</strong>
                                 </div>
-                                <button type="button" class="btn btn-sm btn-link text-danger" data-action="delete-section">Delete Section</button>
+                                <button type="button" class="btn btn-sm btn-link text-danger" data-action="delete-section">Delete ${sectionLabel}</button>
                             </div>
                         </div>
                         <div class="card-body section-content collapse show" id="section-new-${sectionIndex}">
@@ -405,8 +437,14 @@
                         <div class="filter-skill {{ $skillSlug }} {{ $skillSlug != ($skill->skill_type ?? '') ? 'd-none' : '' }}"
                             data-skill="{{ $skill->skill_type  }}">
                                 @foreach($filterItem->children as $group)
-                                <div class="filter-group mb-3"
-                                 data-group-type="{{ Str::slug($group->name) }}"> <strong class="d-block mb-2">{{ $group->name }}</strong>
+                                @php
+                                    $groupSlug = Str::slug($group->name);
+                                    $hideFilterGroup =
+                                        $skill->skill_type !== 'speaking' ||
+                                        Str::startsWith($groupSlug, 'theo-dang');
+                                @endphp
+                                <div class="filter-group mb-3 {{ $hideFilterGroup ? 'd-none' : '' }}"
+                                 data-group-type="{{ $groupSlug }}"> <strong class="d-block mb-2">{{ $group->name }}</strong>
                                     @foreach($group->children as $value)
                                         <div class="form-check">
                                             <input
@@ -431,17 +469,17 @@
                             ${buildSectionQuestionTypeSelectHtml()}
 
                             <div class="mb-3">
-                                <label class="form-label">Section Title</label>
+                                <label class="form-label">${sectionLabel} Title</label>
                                 <input type="text" class="form-control" name="sections[${sectionIndex}][title]" placeholder="Enter section title">
                             </div>
                             ${sectionAudioHTML}
                             <div class="mb-3">
-                                <label class="form-label">Section Content</label>
+                                <label class="form-label">${sectionLabel} Content</label>
                                 <input type="hidden" id="section-content-new-${sectionIndex}" name="sections[${sectionIndex}][content]">
                                 <div id="section-content-new-${sectionIndex}-editor"></div>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Section Feedback</label>
+                                <label class="form-label">${sectionLabel} Feedback</label>
                                 <input type="hidden" id="section-feedback-new-${sectionIndex}" name="sections[${sectionIndex}][feedback]">
                                 <div id="section-feedback-new-${sectionIndex}-editor"></div>
                             </div>
@@ -484,7 +522,7 @@
                         // Update header text
                         const headerText = section.querySelector('.card-header strong');
                         if (headerText) {
-                            headerText.textContent = `Section ${newIndex + 1}`;
+                            headerText.textContent = getSectionDisplayLabel(section, newIndex);
                         }
                     });
                 }
@@ -698,8 +736,12 @@
                     const navContainer = document.getElementById('sectionNavigation');
                     const sections = document.querySelectorAll('.section-item');
 
+                    autoCheckSectionFilters();
+                    updateSectionHeaderLabels(sections);
+
                     navContainer.innerHTML = Array.from(sections).map((section, sIndex) => {
                         section.id = `section-${sIndex}`;
+                        const displayLabel = escapeHtml(getSectionDisplayLabel(section, sIndex));
 
                         // Check if section has direct questions (Speaking/Writing)
                         const directQuestions = section.querySelectorAll('.direct-question-item');
@@ -713,7 +755,7 @@
 
                             return `<div class="section-nav-item">
                                 <a href="#section-${sIndex}" class="list-group-item list-group-item-action">
-                                    <i class="bi bi-file-text me-2"></i>Section ${sIndex + 1}
+                                    <i class="bi bi-file-text me-2"></i>${displayLabel}
                                 </a>${directQuestionsHtml}
                             </div>`;
                         }
@@ -741,11 +783,10 @@
 
                         return `<div class="section-nav-item">
                         <a href="#section-${sIndex}" class="list-group-item list-group-item-action">
-                            <i class="bi bi-file-text me-2"></i>Section ${sIndex + 1}
+                            <i class="bi bi-file-text me-2"></i>${displayLabel}
                         </a>${groupsHtml}
                     </div>`;
                     }).join('');
-                    autoCheckSectionFilters();
                 }
 
                 const richTextEditorPrefixes = [
@@ -980,7 +1021,7 @@
 
             })();
 
-           function autoCheckSectionFilters() {
+function autoCheckSectionFilters() {
 
     document.querySelectorAll('.section-item').forEach((section, sIndex) => {
 
@@ -989,6 +1030,12 @@
         const sectionCheckboxes = section.querySelectorAll(`
             .filter-group[data-group-type="theo-phan"] .exam-filter-input
         `);
+
+        const checkedSectionPart = section.querySelector(`
+            .filter-group[data-group-type="theo-phan"] .exam-filter-input:checked
+        `);
+
+        if (checkedSectionPart) return;
 
         sectionCheckboxes.forEach(checkbox => {
 

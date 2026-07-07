@@ -7,6 +7,74 @@ import listeningIcon from '@/assets/images/exam-listening.png';
 import writingIcon from '@/assets/images/exam-writing.png';
 import speakingIcon from '@/assets/images/exam-speaking.png';
 import Loading from '../../../components/common/Loading';
+
+const parseMetadata = (metadata) => {
+  if (!metadata) return {};
+  if (typeof metadata === 'object') return metadata;
+
+  try {
+    return JSON.parse(metadata);
+  } catch {
+    return {};
+  }
+};
+
+const toPartNumber = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+
+  const match = String(value).match(/\d+/);
+  const partNumber = Number(match?.[0] ?? value);
+
+  return Number.isFinite(partNumber) && partNumber > 0 ? partNumber : null;
+};
+
+const getSpeakingPartNumber = (section, fallbackPart) => {
+  const metadata = parseMetadata(section?.metadata);
+  const explicitPart = [
+    section?.part,
+    section?.part_number,
+    section?.partNumber,
+    metadata.part,
+    metadata.part_number,
+    metadata.partNumber
+  ].map(toPartNumber).find(Boolean);
+
+  if (explicitPart) return explicitPart;
+
+  const filterText = Array.isArray(section?.filters)
+    ? section.filters.map((filter) => filter?.name || '').join(' ')
+    : '';
+  const match = `${section?.title || ''} ${filterText}`.match(/\bpart\s*(\d+)\b/i);
+
+  return match ? Number(match[1]) : fallbackPart;
+};
+
+const removeSpeakingPartPrefix = (value = '') =>
+  String(value || '')
+    .replace(/^\s*(speaking\s*)?part\s*\d+\s*[:.-]?\s*/i, '')
+    .trim();
+
+const getSpeakingTopicTitle = (section) => {
+  const metadata = parseMetadata(section?.metadata);
+  const topicFilter = Array.isArray(section?.filters)
+    ? section.filters.find((filter) => {
+        const name = String(filter?.name || '').trim();
+        return name &&
+          !/^speaking$/i.test(name) &&
+          !/^part\s*\d+$/i.test(name) &&
+          !/^section\s*\d+$/i.test(name) &&
+          !/^passage\s*\d+$/i.test(name);
+      })
+    : null;
+
+  return (
+    metadata.topic ||
+    metadata.title ||
+    topicFilter?.name ||
+    removeSpeakingPartPrefix(section?.title)
+  );
+};
+
 export default function SelectExamModeModal({ isOpen, onClose, skill, examType }) {
   const navigate = useNavigate();
   const [skillDetails, setSkillDetails] = useState(null);
@@ -61,6 +129,11 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
 
   if (!isOpen || !skill) return null;
 
+  // Láº¥y sections tá»« skillDetails hoáº·c fallback vá» array rá»—ng
+  const sections = skillDetails?.sections || [];
+  const skillType = getSkillType();
+  const isSpeakingSkill = skillType === 'speaking';
+
   const handleOverlayClick = (e) => {
     if (e.target === e.currentTarget) {
       onClose();
@@ -68,8 +141,6 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
   };
 
   const handleFullTestClick = () => {
-    const skillType = getSkillType();
-
     // Tạo exam data cho full test
     const examData = {
       name: `${skill.name} - Full Test`,
@@ -77,7 +148,7 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
       questionCount: sections.length,
       timeLimit: skill.time_limit || 60,
       questionTypes: 'True / False / Not given, Short Answer, Matching Heading, Yes / No / Not Given, Flowchart Answer, Single Answer',
-      skillType: skillType
+      skillType
     };
 
     // Navigate đến trang hướng dẫn với state
@@ -87,16 +158,19 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
   };
 
   const handleSectionClick = (section) => {
-    const skillType = getSkillType();
+    const matchedSectionIndex = sections.findIndex((item) => String(item.id) === String(section.id));
+    const sectionIndex = matchedSectionIndex >= 0 ? matchedSectionIndex : 0;
+    const sectionLabel = getPracticeItemLabel(section, sectionIndex);
 
     // Tạo exam data cho section
     const examData = {
-      name: `${skill.name} - ${section.title || 'Section'}`,
+      name: `${skill.name} - ${sectionLabel}`,
       duration: getSectionQuestionCount(section),
       questionCount: 1,
-      timeLimit: Math.round((skill.time_limit || 60) / sections.length),
+      timeLimit: Math.round((skill.time_limit || 60) / Math.max(sections.length, 1)),
       questionTypes: 'True / False / Not given, Short Answer, Matching Heading, Yes / No / Not Given, Flowchart Answer, Single Answer',
-      skillType: skillType
+      skillType,
+      partLabel: isSpeakingSkill ? sectionLabel : undefined
     };
 
     // Navigate đến trang hướng dẫn với state
@@ -104,9 +178,6 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
       state: { examData, examType }
     });
   };
-
-  // Lấy sections từ skillDetails hoặc fallback về array rỗng
-  const sections = skillDetails?.sections || [];
 
   // Tính tổng số câu hỏi từ tất cả sections
   const getTotalQuestions = () => {
@@ -136,6 +207,17 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
   };
 
   const currentSkillIcon = SKILL_ICONS[skill.skill_type] || speakingIcon;
+
+  const getPracticeItemLabel = (section, index) => {
+    if (!isSpeakingSkill) {
+      return section.title || `Section ${index + 1}`;
+    }
+
+    return `Part ${getSpeakingPartNumber(section, index + 1)}`;
+  };
+
+  const getPracticeItemTopic = (section) =>
+    isSpeakingSkill ? getSpeakingTopicTitle(section) : '';
 
   return (
     <div className="select-exam-modal-overlay" onClick={handleOverlayClick}>
@@ -198,11 +280,16 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
                       <div key={section.id} className="select-exam-modal__section-item">
                         <div className="select-exam-modal__section-info">
                           <span className="select-exam-modal__section-name">
-                            {section.title || `Section ${index + 1}`}
+                            {getPracticeItemLabel(section, index)}
                             {getSectionQuestionCount(section) > 0 &&
                               ` | ${getSectionQuestionCount(section)} câu làm thử`
                             }
                           </span>
+                          {getPracticeItemTopic(section) && (
+                            <span className="select-exam-modal__section-topic">
+                              {getPracticeItemTopic(section)}
+                            </span>
+                          )}
                         </div>
                         <button
                           className="select-exam-modal__button"

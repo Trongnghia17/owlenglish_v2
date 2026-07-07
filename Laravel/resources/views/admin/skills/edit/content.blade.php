@@ -233,7 +233,7 @@
                                     <div class="section-nav-item">
                                         <a href="#section-{{ $index }}"
                                             class="list-group-item list-group-item-action">
-                                            <i class="bi bi-file-text me-2"></i>Section {{ $index + 1 }}
+                                            <i class="bi bi-file-text me-2"></i>{{ $skill->isSpeaking() ? 'Part' : 'Section' }} {{ $index + 1 }}
                                         </a>
 
                                         @if ($skill->isSpeaking() || $skill->isWriting())
@@ -534,11 +534,11 @@
                     <div id="sections-builder" class="card">
                         <div class="card-header bg-light sections-builder-sticky-header">
                             <div class="d-flex justify-content-between align-items-center">
-                                <h5 class="mb-0"><i class="bi bi-collection me-2"></i>Sections & Questions Builder
+                                <h5 class="mb-0"><i class="bi bi-collection me-2"></i>{{ $skill->isSpeaking() ? 'Parts' : 'Sections' }} & Questions Builder
                                 </h5>
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                     data-action="add-section">
-                                    <i class="bi bi-plus-circle me-1"></i>Add Section
+                                    <i class="bi bi-plus-circle me-1"></i>Add {{ $skill->isSpeaking() ? 'Part' : 'Section' }}
                                 </button>
                             </div>
                         </div>
@@ -556,11 +556,11 @@
                                                         data-bs-target="#section-body-{{ $sectionIndex }}">
                                                         <i class="bi bi-chevron-down"></i>
                                                     </button>
-                                                    <strong>Section {{ $sectionIndex + 1 }}</strong>
+                                                    <strong>{{ $skill->isSpeaking() ? 'Part' : 'Section' }} {{ $sectionIndex + 1 }}</strong>
                                                 </div>
                                                 <button type="button" class="btn btn-sm btn-link text-danger"
                                                     data-action="delete-section">
-                                                    Delete Section
+                                                    Delete {{ $skill->isSpeaking() ? 'Part' : 'Section' }}
                                                 </button>
 
 
@@ -597,8 +597,14 @@
 
                                             @if ($skillFilter)
                                                 @foreach ($skillFilter->children as $group)
-                                                    <div class="filter-group mb-3 d-none"
-                                                        data-group-type="{{ Str::slug($group->name) }}">
+                                                    @php
+                                                        $groupSlug = Str::slug($group->name);
+                                                        $hideFilterGroup =
+                                                            !$skill->isSpeaking() ||
+                                                            Str::startsWith($groupSlug, 'theo-dang');
+                                                    @endphp
+                                                    <div class="filter-group mb-3 {{ $hideFilterGroup ? 'd-none' : '' }}"
+                                                        data-group-type="{{ $groupSlug }}">
                                                         <strong>{{ $group->name }}</strong>
 
                                                         @foreach ($group->children as $value)
@@ -644,7 +650,7 @@
                                             @endif
                                             <!-- Section Title -->
                                             <div class="mb-3">
-                                                <label class="form-label">Section Title</label>
+                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Title</label>
                                                 <input type="text" class="form-control"
                                                     name="sections[{{ $sectionIndex }}][title]"
                                                     value="{{ old('sections.' . $sectionIndex . '.title', $section->title) }}"
@@ -691,7 +697,7 @@
 
                                             <!-- Section Content -->
                                             <div class="mb-3">
-                                                <label class="form-label">Section Content</label>
+                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Content</label>
                                                 <input type="hidden" id="section-content-{{ $sectionIndex }}"
                                                     name="sections[{{ $sectionIndex }}][content]"
                                                     value="{{ old('sections.' . $sectionIndex . '.content', $section->content) }}">
@@ -700,7 +706,7 @@
 
                                             <!-- Section Feedback -->
                                             <div class="mb-3">
-                                                <label class="form-label">Section Feedback</label>
+                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Feedback</label>
                                                 <input type="hidden" id="section-feedback-{{ $sectionIndex }}"
                                                     name="sections[{{ $sectionIndex }}][feedback]"
                                                     value="{{ old('sections.' . $sectionIndex . '.feedback', $section->feedback) }}">
