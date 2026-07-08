@@ -7,10 +7,22 @@
   background: #f8f8f8;
 }
 
+.speaking-test__main--part-two {
+  padding-right: 0;
+  padding-left: 0;
+}
+
 .speaking-test__content {
   width: 100%;
   max-width: 1128px;
   color: #111827;
+}
+
+.speaking-test__content--part-two {
+  max-width: none;
+  padding: 0 clamp(24px, 8.125vw, 156px) 20px;
+  border-radius: 8px;
+  background: #ffffff;
 }
 
 .speaking-test__content--large {
@@ -51,10 +63,135 @@
   margin: 0;
 }
 
+.speaking-test__content--part-two .speaking-test__instruction {
+  min-height: 50px;
+  margin-bottom: 0;
+  color: #0537a5;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 .speaking-test__topics {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.speaking-test__part-two {
+  padding-top: 24px;
+}
+
+.speaking-test__part-two-guidance {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: #111827;
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.speaking-test__part-two-guidance p {
+  margin: 0;
+}
+
+.speaking-test__part-two-cue-card {
+  min-height: 164px;
+  margin-top: 20px;
+  padding: 16px 20px;
+  border: 1px solid rgba(17, 24, 39, 0.2);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #111827;
+}
+
+.speaking-test__part-two-cue-content {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.speaking-test__part-two-cue-content > *:first-child {
+  margin-top: 0;
+  font-weight: 700;
+}
+
+.speaking-test__part-two-cue-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.speaking-test__part-two-cue-content p {
+  margin: 0 0 12px;
+}
+
+.speaking-test__part-two-cue-content ul,
+.speaking-test__part-two-cue-content ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  padding-left: 20px;
+}
+
+.speaking-test__part-two-cue-content li {
+  padding-left: 0;
+}
+
+.speaking-test__part-two-panel {
+  margin-top: 20px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.10),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.speaking-test__part-two-panel-header {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  padding: 14px 20px 15px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.speaking-test__part-two-panel-header h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.speaking-test__part-two-note-body {
+  padding: 16px 20px 22px;
+}
+
+.speaking-test__part-two-note {
+  width: 100%;
+  min-height: 80px;
+  display: block;
+  border: 0;
+  outline: 0;
+  resize: none;
+  color: #111827;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.speaking-test__part-two-note::placeholder {
+  color: #6b7280;
+}
+
+.speaking-test__part-two-record-body {
+  padding: 12px 36px 24px;
+}
+
+.speaking-test__part-two-audio {
+  width: 594px;
+  max-width: 100%;
+  padding-top: 12px;
 }
 
 .speaking-test__topic-card {
@@ -159,11 +296,11 @@
   justify-content: center;
   gap: 6px;
   padding: 0 12px;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid #d9dee7;
   background: #ffffff;
   color: #6b7280;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -182,9 +319,8 @@
 }
 
 .speaking-test__record-btn.recording {
-  height: 32px;
-  border-color: #ef1212;
-  background: #ef1212;
+  border-color: #e7000b;
+  background: #e7000b;
   color: #ffffff;
   animation: speaking-record-pulse 1.5s ease-in-out infinite;
 }
@@ -204,7 +340,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #ef1212;
+  color: #e7000b;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 12px;
   font-weight: 700;
@@ -234,9 +370,9 @@
   align-items: center;
   gap: 12px;
   padding: 0 12px;
-  border: 1px solid #d8e0ef;
-  border-radius: 7px;
-  background: #f6f8ff;
+  border: 1px solid rgba(27, 45, 91, 0.12);
+  border-radius: 8px;
+  background: #f8f9ff;
 }
 
 .speaking-test__audio-play {
@@ -537,6 +673,16 @@
     padding: 32px 16px 56px;
   }
 
+  .speaking-test__main--part-two {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .speaking-test__content--part-two {
+    padding-right: clamp(20px, 8vw, 84px);
+    padding-left: clamp(20px, 8vw, 84px);
+  }
+
   .speaking-test__part-title {
     font-size: 28px;
   }
@@ -545,6 +691,16 @@
 @media (max-width: 768px) {
   .speaking-test__main {
     padding: 24px 12px 48px;
+  }
+
+  .speaking-test__main--part-two {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .speaking-test__content--part-two {
+    padding-right: 20px;
+    padding-left: 20px;
   }
 
   .speaking-test__part-title {
@@ -573,6 +729,23 @@
     margin-left: 34px;
   }
 
+  .speaking-test__part-two-guidance,
+  .speaking-test__part-two-cue-content {
+    font-size: 15px;
+  }
+
+  .speaking-test__part-two-cue-card,
+  .speaking-test__part-two-panel-header,
+  .speaking-test__part-two-note-body {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .speaking-test__part-two-record-body {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
   .speaking-test__action-btn {
     font-size: 14px;
   }
@@ -592,6 +765,11 @@
 }
 
 @media (max-width: 520px) {
+  .speaking-test__content--part-two {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
   .speaking-test__recording-controls {
     margin-left: 0;
   }
@@ -602,6 +780,10 @@
 
   .speaking-test__action-btn {
     width: 100%;
+  }
+
+  .speaking-test__part-two-record-body .speaking-test__action-buttons {
+    align-items: stretch;
   }
 
   .speaking-test__recording-timer,
