@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getTestResult } from '../api/exams.api';
+import SpeakingFeedbackResult from '../components/speaking/SpeakingFeedbackResult';
 import WritingFeedbackResult from '../components/writing/WritingFeedbackResult';
+import { hasSpeakingFeedback } from '../utils/speakingFeedback';
 import { hasWritingFeedback } from '../utils/writingFeedback';
 import logo from '@/assets/images/logo.png';
 import congratsImg from '@/assets/images/source_image-Photoroom.png'
@@ -69,11 +71,16 @@ export default function TestResult() {
 
   // Kiểm tra nếu là Speaking hoặc Writing
   const skillType = result.skill?.skill_type?.toLowerCase() || '';
+  const isSpeaking = skillType === 'speaking';
   const isWriting = skillType === 'writing';
-  const isSpeakingOrWriting = skillType === 'speaking' || isWriting;
+  const isSpeakingOrWriting = isSpeaking || isWriting;
 
   if (isWriting && hasWritingFeedback(result)) {
     return <WritingFeedbackResult result={result} />;
+  }
+
+  if (isSpeaking && hasSpeakingFeedback(result)) {
+    return <SpeakingFeedbackResult result={result} />;
   }
 
   // Nếu là Speaking hoặc Writing, hiển thị UI đặc biệt

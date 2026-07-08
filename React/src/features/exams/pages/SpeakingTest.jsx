@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import TestLayout from '../components/TestLayout';
 import SpeakingDefaultPart from '../components/speaking/SpeakingDefaultPart';
 import SpeakingInstruction from '../components/speaking/SpeakingInstruction';
 import SpeakingPartTwo from '../components/speaking/SpeakingPartTwo';
 import SpeakingUploadModal from '../components/speaking/SpeakingUploadModal';
-import { getSkillById } from '../api/exams.api';
+import { getSectionById, getSkillById, submitTestResult } from '../api/exams.api';
+import { createSpeakingSubmissionAnswers } from '../utils/speakingFeedback';
 import {
   createSpeakingPartsFromGroups,
   DEFAULT_SPEAKING_TIME_LIMIT_SECONDS,
@@ -18,6 +19,8 @@ import './SpeakingTest.css';
 const SpeakingTest = () => {
   const { skillId, sectionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const examData = location.state?.examData || null;
 
   const [answers, setAnswers] = useState({});
   const [timeRemaining, setTimeRemaining] = useState(DEFAULT_SPEAKING_TIME_LIMIT_SECONDS);
@@ -29,10 +32,12 @@ const SpeakingTest = () => {
   const [parts, setParts] = useState([]);
   const [fontSize, setFontSize] = useState('normal');
   const [recordings, setRecordings] = useState({});
+  const [recordingBlobs, setRecordingBlobs] = useState({});
   const [uploadedFiles, setUploadedFiles] = useState({});
   const [isRecording, setIsRecording] = useState({});
   const [recordingDurations, setRecordingDurations] = useState({});
   const [partNotes, setPartNotes] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [uploadModal, setUploadModal] = useState({
     open: false,
     questionId: null,
@@ -52,7 +57,7 @@ const SpeakingTest = () => {
     }
   }, []);
 
-  const saveRecording = useCallback((questionId, audioUrl) => {
+  const saveRecording = useCallback((questionId, audioUrl, audioBlob = null) => {
     setRecordings((currentRecordings) => {
       if (currentRecordings[questionId]) {
         URL.revokeObjectURL(currentRecordings[questionId]);
@@ -66,6 +71,10 @@ const SpeakingTest = () => {
         [questionId]: audioUrl
       };
     });
+    setRecordingBlobs((currentBlobs) => ({
+      ...currentBlobs,
+      [questionId]: audioBlob
+    }));
     setAnswers((currentAnswers) => ({
       ...currentAnswers,
       [questionId]: 'recorded'
@@ -104,6 +113,7 @@ const SpeakingTest = () => {
         setLoading(true);
         setAnswers({});
         setRecordings({});
+        setRecordingBlobs({});
         setUploadedFiles({});
         setIsRecording({});
         setRecordingDurations({});
@@ -115,31 +125,41 @@ const SpeakingTest = () => {
         setSectionData(null);
         setTimeRemaining(DEFAULT_SPEAKING_TIME_LIMIT_SECONDS);
 
-        const response = await getSkillById(skillId, { with_sections: true });
-        const skill = response.data?.data || response.data;
-        const sections = skill?.sections || [];
-        const selectedSectionIndex = sectionId
-          ? sections.findIndex((section) => String(section.id) === String(sectionId))
-          : -1;
-        const selectedSection = selectedSectionIndex >= 0 ? sections[selectedSectionIndex] : null;
-        const selectedPart = selectedSection
-          ? inferSpeakingPartNumber(selectedSection, selectedSectionIndex + 1)
-          : null;
-        const allGroups = [];
-        let nextQuestionNumber = 1;
+        let skill = null;
+        let selectedSection = null;
+        let selectedSectionIndex = 0;
 
-        sections.forEach((section, sectionIndex) => {
-          const partNumber = inferSpeakingPartNumber(section, sectionIndex + 1);
-          const normalized = normalizeSpeakingSection(section, partNumber, nextQuestionNumber);
+        if (sectionId) {
+          const [skillResponse, sectionResponse] = await Promise.all([
+            getSkillById(skillId),
+            getSectionById(sectionId, { with_questions: true })
+          ]);
 
-          allGroups.push(...normalized.groups);
-          nextQuestionNumber = normalized.nextQuestionNumber;
-        });
+          skill = skillResponse.data?.data || skillResponse.data;
+          selectedSection = sectionResponse.data?.data || sectionResponse.data;
+        } else {
+          const response = await getSkillById(skillId, { with_sections: true });
+          skill = response.data?.data || response.data;
+          const sections = skill?.sections || [];
+
+          selectedSection = sections[0] || null;
+        }
+
+        if (!selectedSection) {
+          throw new Error('Không tìm thấy section Speaking');
+        }
+
+        const selectedPart = inferSpeakingPartNumber(selectedSection, selectedSectionIndex + 1);
+        const normalized = normalizeSpeakingSection(selectedSection, selectedPart, 1);
 
         setSkillData(skill);
         setSectionData(selectedSection);
-        setTimeRemaining(getSpeakingTimeLimitSeconds(skill));
-        applyNormalizedGroups(allGroups, selectedPart);
+        setTimeRemaining(
+          selectedSection?.time_limit
+            ? getSpeakingTimeLimitSeconds(selectedSection)
+            : getSpeakingTimeLimitSeconds(skill)
+        );
+        applyNormalizedGroups(normalized.groups, selectedPart);
       } catch (error) {
         console.error('Error fetching speaking exam:', error);
       } finally {
@@ -179,7 +199,7 @@ const SpeakingTest = () => {
         const audioBlob = new Blob(audioChunksRef.current[questionId], { type: 'audio/webm' });
         const audioUrl = URL.createObjectURL(audioBlob);
 
-        saveRecording(questionId, audioUrl);
+        saveRecording(questionId, audioUrl, audioBlob);
         stream.getTracks().forEach((track) => track.stop());
         clearRecordingTimer(questionId);
       };
@@ -213,8 +233,76 @@ const SpeakingTest = () => {
     setIsRecording((currentState) => ({ ...currentState, [questionId]: false }));
   };
 
-  const handleSubmit = () => {
-    console.log('Submitting speaking answers:', { recordings, uploadedFiles });
+  const handleSubmit = async () => {
+    if (submitting) return;
+
+    try {
+      setSubmitting(true);
+
+      const answersArray = createSpeakingSubmissionAnswers({
+        groups: questionGroups,
+        recordings,
+        uploadedFiles,
+        partNotes
+      });
+      const allQuestionIds = answersArray.map((answer) => answer.question_id);
+
+      if (allQuestionIds.length === 0) {
+        alert('Bài speaking này chưa có câu hỏi để nộp.');
+        return;
+      }
+
+      const configuredTimeLimit = sectionData?.time_limit
+        ? getSpeakingTimeLimitSeconds(sectionData)
+        : getSpeakingTimeLimitSeconds(skillData);
+      const answeredQuestions = answersArray.filter((answer) =>
+        String(answer.answer ?? '').trim() !== ''
+      ).length;
+      const submitPayload = new FormData();
+
+      submitPayload.append('skill_id', skillData?.id || (skillId ? parseInt(skillId, 10) : ''));
+      submitPayload.append('section_id', sectionData?.id || (sectionId ? parseInt(sectionId, 10) : ''));
+      submitPayload.append('test_id', examData?.id || '');
+      submitPayload.append('time_spent', Math.max(0, configuredTimeLimit - timeRemaining));
+      submitPayload.append('total_questions', allQuestionIds.length);
+      submitPayload.append('answered_questions', answeredQuestions);
+      allQuestionIds.forEach((questionId, index) => {
+        submitPayload.append(`all_question_ids[${index}]`, questionId);
+      });
+      answersArray.forEach((answer, index) => {
+        const localQuestionId = answer.local_question_id;
+        const audioFile = recordingBlobs[localQuestionId] || uploadedFiles[localQuestionId] || null;
+        const audioFileName = uploadedFiles[localQuestionId]?.name || `speaking-question-${answer.question_id}.webm`;
+
+        submitPayload.append(`answers[${index}][question_id]`, answer.question_id);
+        submitPayload.append(`answers[${index}][answer]`, answer.answer || '');
+
+        if (audioFile) {
+          submitPayload.append(`answers[${index}][audio_file]`, audioFile, audioFileName);
+        }
+
+        (answer.answer_sections || []).forEach((section, sectionIndex) => {
+          submitPayload.append(`answers[${index}][answer_sections][${sectionIndex}][key]`, section.key || '');
+          submitPayload.append(`answers[${index}][answer_sections][${sectionIndex}][label]`, section.label || '');
+          submitPayload.append(`answers[${index}][answer_sections][${sectionIndex}][order]`, section.order || sectionIndex + 1);
+          submitPayload.append(`answers[${index}][answer_sections][${sectionIndex}][answer]`, section.answer || '');
+        });
+      });
+
+      const response = await submitTestResult(submitPayload);
+
+      if (response.data.success) {
+        navigate(`/test-result/${response.data.data.id}`);
+        return;
+      }
+
+      throw new Error(response.data.message || 'Không thể nộp bài');
+    } catch (error) {
+      console.error('Error submitting speaking test:', error);
+      alert('Có lỗi xảy ra khi nộp bài. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleUpload = (questionId) => {
@@ -251,6 +339,10 @@ const SpeakingTest = () => {
     const audioUrl = URL.createObjectURL(uploadModal.file);
 
     saveRecording(uploadModal.questionId, audioUrl);
+    setRecordingBlobs((currentBlobs) => ({
+      ...currentBlobs,
+      [uploadModal.questionId]: null
+    }));
     setUploadedFiles((currentFiles) => ({
       ...currentFiles,
       [uploadModal.questionId]: uploadModal.file
@@ -282,7 +374,8 @@ const SpeakingTest = () => {
 
   return (
     <TestLayout
-      examData={skillData || sectionData}
+      testTypeExam="speaking"
+      examData={examData}
       skillData={skillData}
       sectionData={sectionData}
       timeRemaining={timeRemaining}

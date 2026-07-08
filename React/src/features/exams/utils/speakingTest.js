@@ -57,6 +57,18 @@ const removePartPrefix = (value = '') =>
     .replace(/^\s*(speaking\s*)?part\s*\d+\s*[:.-]?\s*/i, '')
     .trim();
 
+const stripHtml = (value = '') =>
+  String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const toTopicTitle = (value = '') => {
+  const text = stripHtml(value);
+  return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+};
+
 const getFilterTopic = (section) => {
   if (!Array.isArray(section?.filters)) return '';
 
@@ -77,6 +89,8 @@ const getTopicTitle = (section, group, index) => {
     group?.name ||
     groupMetadata.topic ||
     groupMetadata.title ||
+    toTopicTitle(group?.content) ||
+    toTopicTitle(group?.instructions) ||
     sectionMetadata.topic ||
     sectionMetadata.title ||
     getFilterTopic(section) ||
@@ -169,4 +183,3 @@ export const formatSpeakingFileSize = (bytes = 0) => {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.ceil(bytes / 1024)} KB`;
 };
-

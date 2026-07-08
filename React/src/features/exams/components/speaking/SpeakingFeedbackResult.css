@@ -1,0 +1,57 @@
+.speaking-feedback .writing-feedback__summary-grid {
+  align-items: stretch;
+}
+
+.speaking-feedback__owl-card {
+  display: flex;
+  min-height: 320px;
+  flex-direction: column;
+  gap: 18px;
+  border-color: #e2e8f0;
+  background: #f8fafc;
+}
+
+.speaking-feedback__owl-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0;
+  color: #374151;
+}
+
+.speaking-feedback__owl-card h3::before {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: #2563eb;
+  content: '';
+}
+
+.speaking-feedback__owl-card ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+  color: #f43f5e;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 24px;
+  text-align: justify;
+}
+
+.speaking-feedback__transcript {
+  font-weight: 500;
+}
+
+.speaking-feedback__transcript .writing-feedback__prompt-card {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+@media (max-width: 760px) {
+  .speaking-feedback__owl-card {
+    min-height: auto;
+  }
+}
