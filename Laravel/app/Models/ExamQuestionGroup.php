@@ -13,6 +13,7 @@ class ExamQuestionGroup extends Model
 
     protected $fillable = [
         'exam_section_id',
+        'title',
         'content',
         'question_type',
         'answer_layout',

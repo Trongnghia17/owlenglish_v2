@@ -23,6 +23,11 @@
             enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            @php
+                $sectionLabel = $skill->isSpeaking() ? 'Part' : 'Section';
+                $groupLabel = $skill->isSpeaking() ? 'Topic' : 'Question Group';
+                $groupPluralLabel = $skill->isSpeaking() ? 'Topics' : 'Question Groups';
+            @endphp
 
             <div class="row">
                 <div class="col-12">
@@ -233,11 +238,11 @@
                                     <div class="section-nav-item">
                                         <a href="#section-{{ $index }}"
                                             class="list-group-item list-group-item-action">
-                                            <i class="bi bi-file-text me-2"></i>{{ $skill->isSpeaking() ? 'Part' : 'Section' }} {{ $index + 1 }}
+                                            <i class="bi bi-file-text me-2"></i>{{ $sectionLabel }} {{ $index + 1 }}
                                         </a>
 
-                                        @if ($skill->isSpeaking() || $skill->isWriting())
-                                            {{-- Speaking/Writing: Direct questions without groups --}}
+                                        @if ($skill->isWriting())
+                                            {{-- Writing: Direct questions without groups --}}
                                             @if ($section->questions->count() > 0)
                                                 <div class="ps-3">
                                                     @foreach ($section->questions as $qIndex => $question)
@@ -250,14 +255,14 @@
                                                 </div>
                                             @endif
                                         @else
-                                            {{-- Listening/Reading: Questions grouped --}}
+                                            {{-- Listening/Reading/Speaking: Questions grouped --}}
                                             @if ($section->questionGroups->count() > 0)
                                                 <div class="ps-3">
                                                     @foreach ($section->questionGroups as $gIndex => $group)
                                                         <div>
                                                             <a href="#group-{{ $index }}-{{ $gIndex }}"
                                                                 class="list-group-item list-group-item-action small">
-                                                                <i class="bi bi-diagram-3 me-2"></i>Group
+                                                                <i class="bi bi-diagram-3 me-2"></i>{{ $groupLabel }}
                                                                 {{ $gIndex + 1 }}
                                                             </a>
                                                             @if ($group->questions->count() > 0)
@@ -339,9 +344,11 @@
                                     Sentence/Summary/Note/Table/Flow-chart/Diagram Label Completion có thể đặt <code>@{{9}}</code> trong
                                     <code>group_content</code> và nhập đáp án chữ vào <code>answer_content</code>.
                                     Short-answer Questions nhập mỗi câu một dòng và đặt đáp án chữ trong
-                                    <code>answer_content</code>. Completion/matching khác vẫn dùng answer rows theo từng vị trí cần chấm. Writing/Speaking dùng
+                                    <code>answer_content</code>. Completion/matching khác vẫn dùng answer rows theo từng vị trí cần chấm. Writing dùng
                                     <code>direct_question_no</code>, <code>sample_answer</code>,
-                                    <code>question_feedback</code>, <code>hint</code>.
+                                    <code>question_feedback</code>, <code>hint</code>. Speaking dùng
+                                    <code>group_title</code>, <code>group_no</code>, <code>question_no</code>,
+                                    <code>question_content</code>.
                                 </div>
                             </div> --}}
 
@@ -433,7 +440,10 @@
                                                                 @foreach ($previewSection['groups'] ?? [] as $previewGroup)
                                                                     <div class="mb-3">
                                                                         <div class="fw-semibold">
-                                                                            Group {{ $previewGroup['group_no'] }}
+                                                                            {{ $skill->isSpeaking() ? 'Topic' : 'Group' }} {{ $previewGroup['group_no'] }}
+                                                                            @if (!empty($previewGroup['title']))
+                                                                                - {{ $previewGroup['title'] }}
+                                                                            @endif
                                                                             <span class="badge text-bg-secondary">
                                                                                 {{ $previewGroup['question_type'] }}
                                                                             </span>
@@ -538,7 +548,7 @@
                                 </h5>
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                     data-action="add-section">
-                                    <i class="bi bi-plus-circle me-1"></i>Add {{ $skill->isSpeaking() ? 'Part' : 'Section' }}
+                                    <i class="bi bi-plus-circle me-1"></i>Add {{ $sectionLabel }}
                                 </button>
                             </div>
                         </div>
@@ -556,11 +566,11 @@
                                                         data-bs-target="#section-body-{{ $sectionIndex }}">
                                                         <i class="bi bi-chevron-down"></i>
                                                     </button>
-                                                    <strong>{{ $skill->isSpeaking() ? 'Part' : 'Section' }} {{ $sectionIndex + 1 }}</strong>
+                                                    <strong>{{ $sectionLabel }} {{ $sectionIndex + 1 }}</strong>
                                                 </div>
                                                 <button type="button" class="btn btn-sm btn-link text-danger"
                                                     data-action="delete-section">
-                                                    Delete {{ $skill->isSpeaking() ? 'Part' : 'Section' }}
+                                                    Delete {{ $sectionLabel }}
                                                 </button>
 
 
@@ -650,7 +660,7 @@
                                             @endif
                                             <!-- Section Title -->
                                             <div class="mb-3">
-                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Title</label>
+                                                <label class="form-label">{{ $sectionLabel }} Title</label>
                                                 <input type="text" class="form-control"
                                                     name="sections[{{ $sectionIndex }}][title]"
                                                     value="{{ old('sections.' . $sectionIndex . '.title', $section->title) }}"
@@ -697,7 +707,7 @@
 
                                             <!-- Section Content -->
                                             <div class="mb-3">
-                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Content</label>
+                                                <label class="form-label">{{ $sectionLabel }} Content</label>
                                                 <input type="hidden" id="section-content-{{ $sectionIndex }}"
                                                     name="sections[{{ $sectionIndex }}][content]"
                                                     value="{{ old('sections.' . $sectionIndex . '.content', $section->content) }}">
@@ -706,15 +716,15 @@
 
                                             <!-- Section Feedback -->
                                             <div class="mb-3">
-                                                <label class="form-label">{{ $skill->isSpeaking() ? 'Part' : 'Section' }} Feedback</label>
+                                                <label class="form-label">{{ $sectionLabel }} Feedback</label>
                                                 <input type="hidden" id="section-feedback-{{ $sectionIndex }}"
                                                     name="sections[{{ $sectionIndex }}][feedback]"
                                                     value="{{ old('sections.' . $sectionIndex . '.feedback', $section->feedback) }}">
                                                 <div id="section-feedback-{{ $sectionIndex }}-editor"></div>
                                             </div>
 
-                                            @if ($skill->isSpeaking() || $skill->isWriting())
-                                                <!-- Direct Questions (for Speaking/Writing) -->
+                                            @if ($skill->isWriting())
+                                                <!-- Direct Questions (for Writing) -->
                                                 <div class="direct-questions-container mt-4">
                                                     <div
                                                         class="d-flex justify-content-between align-items-center mb-2">
@@ -775,7 +785,7 @@
                                                                             value="{{ old('sections.' . $sectionIndex . '.direct_questions.' . $qIndex . '.point', $question->point ?? 1) }}">
                                                                     </div>
 
-                                                                    <!-- Answer Content (for Writing/Speaking) -->
+                                                                    <!-- Answer Content (for Writing) -->
                                                                     <div class="mb-3">
                                                                         <label class="form-label">Sample Answer /
                                                                             Marking Criteria</label>
@@ -816,15 +826,15 @@
                                                     </div>
                                                 </div>
                                             @else
-                                                <!-- Question Groups (for Listening/Reading) -->
+                                                <!-- Question Groups (for Listening/Reading/Speaking) -->
                                                 <div class="question-groups-container mt-4">
                                                     <div
                                                         class="d-flex justify-content-between align-items-center mb-2">
-                                                        <h6>Question Groups</h6>
+                                                        <h6>{{ $groupPluralLabel }}</h6>
                                                         <button type="button"
                                                             class="btn btn-sm btn-outline-secondary"
                                                             data-action="add-group">
-                                                            <i class="bi bi-plus me-1"></i>Add Question Group
+                                                            <i class="bi bi-plus me-1"></i>Add {{ $groupLabel }}
                                                         </button>
                                                     </div>
 
@@ -842,13 +852,13 @@
                                                                             data-bs-target="#group-content-collapse-{{ $sectionIndex }}-{{ $groupIndex }}">
                                                                             <i class="bi bi-chevron-down"></i>
                                                                         </button>
-                                                                        <strong>Question Group
+                                                                        <strong>{{ $groupLabel }}
                                                                             {{ $groupIndex + 1 }}</strong>
                                                                     </div>
                                                                     <button type="button"
                                                                         class="btn btn-sm btn-link text-danger"
                                                                         data-action="delete-group">
-                                                                        Delete Question Group
+                                                                        Delete {{ $groupLabel }}
                                                                     </button>
                                                                 </div>
 
@@ -858,9 +868,19 @@
                                                                         name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][id]"
                                                                         value="{{ $group->id }}">
 
+                                                                    <!-- Question Group Title -->
+                                                                    <div class="mb-3">
+                                                                        <label class="form-label">{{ $groupLabel }}
+                                                                            Title</label>
+                                                                        <input type="text" class="form-control"
+                                                                            name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][title]"
+                                                                            value="{{ old('sections.' . $sectionIndex . '.groups.' . $groupIndex . '.title', $group->title) }}"
+                                                                            placeholder="{{ $skill->isSpeaking() ? 'Films/Movies' : 'Enter group title' }}">
+                                                                    </div>
+
                                                                     <!-- Question Group Content -->
                                                                     <div class="mb-3">
-                                                                        <label class="form-label">Question Group
+                                                                        <label class="form-label">{{ $groupLabel }}
                                                                             Content</label>
                                                                         <input type="hidden"
                                                                             id="group-content-{{ $sectionIndex }}-{{ $groupIndex }}"
@@ -873,7 +893,7 @@
 
                                                                     <!-- Question Group Instructions -->
                                                                     <div class="mb-3">
-                                                                        <label class="form-label">Question Group
+                                                                        <label class="form-label">{{ $groupLabel }}
                                                                             Instructions</label>
                                                                         <input type="hidden"
                                                                             id="group-instructions-{{ $sectionIndex }}-{{ $groupIndex }}"

@@ -9,6 +9,8 @@
                 const currentTestId = {{ $skill->exam_test_id }};
                 const skillType = '{{ $skill->skill_type }}'; // Get current skill type
                 const sectionLabel = skillType === 'speaking' ? 'Part' : 'Section';
+                const groupLabel = skillType === 'speaking' ? 'Topic' : 'Question Group';
+                const groupPluralLabel = skillType === 'speaking' ? 'Topics' : 'Question Groups';
                 const questionTypeOptions = @json($questionTypeOptions);
                 @php
                     $scriptSkillSlug = Str::slug($skill->skill_type);
@@ -385,9 +387,9 @@
                 // Add section
                 function addSection() {
                     const container = document.getElementById('sectionsContainer');
-                    const isSpeakingOrWriting = ['speaking', 'writing'].includes(skillType);
+                    const isWriting = skillType === 'writing';
                     // Determine which questions container to show
-                    const questionsContainerHTML = isSpeakingOrWriting ? `
+                    const questionsContainerHTML = isWriting ? `
                     
                         <div class="direct-questions-container mt-4">
                             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -401,9 +403,9 @@
                     ` : `
                         <div class="question-groups-container mt-4">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6>Question Groups</h6>
+                                <h6>${groupPluralLabel}</h6>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-action="add-group">
-                                    <i class="bi bi-plus me-1"></i>Add Question Group
+                                    <i class="bi bi-plus me-1"></i>Add ${groupLabel}
                                 </button>
                             </div>
                             <div class="groups-list"></div>
@@ -541,18 +543,22 @@
                                 <button type="button" class="btn btn-sm btn-link text-dark p-0" data-bs-toggle="collapse" data-bs-target="#group-new-${sectionIdx}-${groupIndex}">
                                     <i class="bi bi-chevron-down"></i>
                                 </button>
-                                <strong>Question Group ${groupIndex + 1}</strong>
+                                <strong>${groupLabel} ${groupIndex + 1}</strong>
                             </div>
-                            <button type="button" class="btn btn-sm btn-link text-danger" data-action="delete-group">Delete Question Group</button>
+                            <button type="button" class="btn btn-sm btn-link text-danger" data-action="delete-group">Delete ${groupLabel}</button>
                         </div>
                         <div class="group-content collapse show" id="group-new-${sectionIdx}-${groupIndex}">
                             <div class="mb-3">
-                                <label class="form-label">Question Group Content</label>
+                                <label class="form-label">${groupLabel} Title</label>
+                                <input type="text" class="form-control" name="sections[${sectionIdx}][groups][${groupIndex}][title]" placeholder="${skillType === 'speaking' ? 'Films/Movies' : 'Enter group title'}">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">${groupLabel} Content</label>
                                 <input type="hidden" id="group-content-new-${sectionIdx}-${groupIndex}" name="sections[${sectionIdx}][groups][${groupIndex}][content]">
                                 <div id="group-content-new-${sectionIdx}-${groupIndex}-editor"></div>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Question Group Instructions</label>
+                                <label class="form-label">${groupLabel} Instructions</label>
                                 <input type="hidden" id="group-instructions-new-${sectionIdx}-${groupIndex}" name="sections[${sectionIdx}][groups][${groupIndex}][instructions]">
                                 <div id="group-instructions-new-${sectionIdx}-${groupIndex}-editor"></div>
                                 <small class="form-text text-muted">Example: Questions 7 - 10, Complete the notes below, Write ONE WORD ONLY...</small>
@@ -590,7 +596,7 @@
 
                 function updateGroupNumbers(sectionItem) {
                     sectionItem.querySelectorAll('.question-group-item').forEach((group, index) => {
-                        group.querySelector('strong').textContent = `Question Group ${index + 1}`;
+                        group.querySelector('strong').textContent = `${groupLabel} ${index + 1}`;
                     });
                 }
 
@@ -672,7 +678,7 @@
                     });
                 }
 
-                // Add direct question (for speaking/writing)
+                // Add direct question (for writing)
                 function addDirectQuestion(btn) {
                     const sectionItem = btn.closest('.section-item');
                     const sectionIdx = sectionItem.dataset.sectionIndex;
@@ -743,7 +749,7 @@
                         section.id = `section-${sIndex}`;
                         const displayLabel = escapeHtml(getSectionDisplayLabel(section, sIndex));
 
-                        // Check if section has direct questions (Speaking/Writing)
+                        // Check if section has direct questions (Writing)
                         const directQuestions = section.querySelectorAll('.direct-question-item');
                         if (directQuestions.length > 0) {
                             const directQuestionsHtml = `<div class="ps-3">${Array.from(directQuestions).map((question, qIndex) => {
@@ -761,7 +767,7 @@
                         }
                         
 
-                        // Otherwise check for question groups (Listening/Reading)
+                        // Otherwise check for question groups (Listening/Reading/Speaking)
                         const groups = section.querySelectorAll('.question-group-item');
                         const groupsHtml = groups.length > 0 ? `<div class="ps-3">${Array.from(groups).map((group, gIndex) => {
                             group.id = `group-${sIndex}-${gIndex}`;
@@ -776,7 +782,7 @@
 
                             return `<div>
                             <a href="#group-${sIndex}-${gIndex}" class="list-group-item list-group-item-action small">
-                                <i class="bi bi-diagram-3 me-2"></i>Group ${gIndex + 1}
+                                <i class="bi bi-diagram-3 me-2"></i>${groupLabel} ${gIndex + 1}
                             </a>${questionsHtml}
                         </div>`;
                         }).join('')}</div>` : '';
@@ -1089,6 +1095,7 @@ function syncSectionQuestionTypeSelect(select) {
 }
 
 function syncQuestionTypeWithFilters(section) {
+    if (skillType === 'speaking') return;
 
     const sidebar = section.querySelector('.exam-filter-sidebar');
     if (!sidebar) return;

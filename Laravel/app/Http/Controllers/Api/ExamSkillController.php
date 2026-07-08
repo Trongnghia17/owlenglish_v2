@@ -68,8 +68,8 @@ class ExamSkillController extends Controller
 
         if ($request->boolean('with_sections')) {
             $query->with([
-                'sections.questionGroups.questions', // For Reading/Listening
-                'sections.questions', // For Writing/Speaking
+                'sections.questionGroups.questions', // For Reading/Listening/Speaking
+                'sections.questions', // For Writing
                 'sections.filters'
             ]);
         }

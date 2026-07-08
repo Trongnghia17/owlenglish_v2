@@ -33,7 +33,7 @@ class ExamQuestion extends Model
     ];
 
     /**
-     * Một question thuộc về một question group (cho listening và reading)
+     * Một question thuộc về một question group (cho listening, reading và speaking)
      */
     public function questionGroup(): BelongsTo
     {
@@ -41,7 +41,7 @@ class ExamQuestion extends Model
     }
 
     /**
-     * Một question có thể thuộc trực tiếp về section (cho speaking và writing)
+     * Một question có thể thuộc trực tiếp về section (cho writing)
      */
     public function examSection(): BelongsTo
     {

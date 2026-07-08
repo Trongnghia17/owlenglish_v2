@@ -211,50 +211,47 @@ class SkillController extends Controller
             ->get()
             ->keyBy(fn($item) => Str::slug($item->name));
 
-        // $questionTypeOptions = self::questionTypeOptionsFor($skill->skill_type);
-        if (
-    $examFirst->type === 'ielts' &&
-    strtolower($skill->skill_type) === 'writing'
-) {
-    // Writing IELTS (query đặc biệt)
-    $questionTypeOptions = ExamFilter::query()
-        ->where('type', 'value')
-        ->whereHas('parent', function ($q) {
-            $q->whereIn('slug', [
-                'theo-dang-task-1',
-                'theo-dang-task-2'
-            ]);
-        })
-        ->orderBy('sort_order')
-        ->pluck('name', 'slug')
-        ->mapWithKeys(fn ($name, $slug) => [
-            str_replace('-', '_', $slug) => $name
-        ])
-        ->toArray();
+        if ($skill->isSpeaking()) {
+            $questionTypeOptions = ['speaking' => 'Speaking'];
+        } elseif (
+            $examFirst->type === 'ielts' &&
+            strtolower($skill->skill_type) === 'writing'
+        ) {
+            $questionTypeOptions = ExamFilter::query()
+                ->where('type', 'value')
+                ->whereHas('parent', function ($q) {
+                    $q->whereIn('slug', [
+                        'theo-dang-task-1',
+                        'theo-dang-task-2'
+                    ]);
+                })
+                ->orderBy('sort_order')
+                ->pluck('name', 'slug')
+                ->mapWithKeys(fn ($name, $slug) => [
+                    str_replace('-', '_', $slug) => $name
+                ])
+                ->toArray();
+        } else {
+            $questionTypeOptions = ExamFilter::query()
+                ->where('type', 'value')
+                ->whereHas('parent', function ($q) use ($skill, $examFirst) {
+                    $q->where('name', 'Theo dạng')
+                        ->whereHas('parent', function ($q2) use ($skill, $examFirst) {
+                            $q2->where('type', 'skill')
+                                ->where('exam_type', $examFirst->type)
+                                ->whereRaw('LOWER(name) = ?', [
+                                    strtolower($skill->skill_type)
+                                ]);
+                        });
+                })
+                ->orderBy('sort_order')
+                ->pluck('name', 'slug')
+                ->mapWithKeys(fn ($name, $slug) => [
+                    str_replace('-', '_', $slug) => $name
+                ])
+                ->toArray();
+        }
 
-} else {
-
-    // Các skill bình thường
-    $questionTypeOptions = ExamFilter::query()
-        ->where('type', 'value')
-        ->whereHas('parent', function ($q) use ($skill, $examFirst) {
-            $q->where('name', 'Theo dạng')
-                ->whereHas('parent', function ($q2) use ($skill, $examFirst) {
-                    $q2->where('type', 'skill')
-                        ->where('exam_type', $examFirst->type)
-                        ->whereRaw('LOWER(name) = ?', [
-                            strtolower($skill->skill_type)
-                        ]);
-                });
-        })
-        ->orderBy('sort_order')
-        ->pluck('name', 'slug')
-        ->mapWithKeys(fn ($name, $slug) => [
-            str_replace('-', '_', $slug) => $name
-        ])
-        ->toArray();
-}
-       
         $questionTypeLabels = self::questionTypeLabels();
 
         return view('admin.skills.edit', compact('skill', 'exams', 'skillFilters', 'questionTypeOptions', 'questionTypeLabels'));
@@ -286,6 +283,7 @@ class SkillController extends Controller
             'sections.*.audio_file' => 'nullable|file|mimes:mp3,wav,ogg,m4a|max:102400',
             'sections.*.groups' => 'nullable|array',
             'sections.*.groups.*.id' => 'nullable|integer',
+            'sections.*.groups.*.title' => 'nullable|string|max:255',
             'sections.*.groups.*.content' => 'nullable|string',
             'sections.*.groups.*.question_type' => 'nullable|in:' . implode(',', self::questionTypeValues()),
             'sections.*.groups.*.instructions' => 'nullable|string',
@@ -303,7 +301,7 @@ class SkillController extends Controller
             'sections.*.groups.*.questions.*.answers.*.content' => 'nullable|string',
             'sections.*.groups.*.questions.*.answers.*.feedback' => 'nullable|string',
             'sections.*.groups.*.questions.*.answers.*.is_correct' => 'nullable|boolean',
-            // Direct questions (for speaking/writing)
+            // Direct questions (for writing)
             'sections.*.direct_questions' => 'nullable|array',
             'sections.*.direct_questions.*.id' => 'nullable|integer',
             'sections.*.direct_questions.*.content' => 'nullable|string',
@@ -386,7 +384,7 @@ class SkillController extends Controller
                 continue;
             }
 
-            if (in_array($skillType, ['writing', 'speaking'], true)) {
+            if ($skillType === 'writing') {
                 unset($sectionData['groups']);
             } else {
                 unset($sectionData['direct_questions']);
@@ -446,10 +444,14 @@ class SkillController extends Controller
                 );
             }
 
-            if ($skill->isSpeaking() || $skill->isWriting()) {
+            if ($skill->isSpeaking()) {
+                $groupsData = $sectionData['groups'] ?? [];
+                $this->processQuestionGroups($section, $groupsData);
+                $this->processDirectQuestions($section, []);
+            } elseif ($skill->isWriting()) {
                 $this->processQuestionGroups($section, []);
 
-                // Process direct questions (for speaking/writing)
+                // Process direct questions (for writing)
                 $directQuestionsData = $sectionData['direct_questions'] ?? [];
                 $this->processDirectQuestions($section, $directQuestionsData);
             } else {
@@ -490,6 +492,7 @@ class SkillController extends Controller
 
             $groupInfo = [
                 'exam_section_id' => $section->id,
+                'title' => $groupData['title'] ?? null,
                 'content' => $groupData['content'] ?? '',
                 'question_type' => $groupData['question_type'] ?? 'multiple_choice',
                 'instructions' => $groupData['instructions'] ?? null,
@@ -577,7 +580,7 @@ class SkillController extends Controller
     }
 
     /**
-     * Process direct questions (for speaking/writing)
+     * Process direct questions (for writing)
      */
     private function processDirectQuestions($section, array $questionsData)
     {

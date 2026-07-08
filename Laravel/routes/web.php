@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\PaymentPackageController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\SkillController;
 use App\Http\Controllers\Admin\SkillImportController;
+use App\Http\Controllers\Admin\SpeakingSubmissionController;
 use App\Http\Controllers\Admin\WritingSubmissionController;
 
 
@@ -95,6 +96,11 @@ Route::middleware(['auth', 'role:1,2,3,4,5'])->prefix('admin')->name('admin.')->
     Route::get('writing-submissions', [WritingSubmissionController::class, 'index'])->name('writing-submissions.index');
     Route::get('writing-submissions/{writingSubmission}/edit', [WritingSubmissionController::class, 'edit'])->name('writing-submissions.edit');
     Route::put('writing-submissions/{writingSubmission}', [WritingSubmissionController::class, 'update'])->name('writing-submissions.update');
+
+    // Speaking grading
+    Route::get('speaking-submissions', [SpeakingSubmissionController::class, 'index'])->name('speaking-submissions.index');
+    Route::get('speaking-submissions/{speakingSubmission}/edit', [SpeakingSubmissionController::class, 'edit'])->name('speaking-submissions.edit');
+    Route::put('speaking-submissions/{speakingSubmission}', [SpeakingSubmissionController::class, 'update'])->name('speaking-submissions.update');
 
     // Exam Test Management Routes
     Route::prefix('exams/{exam}')->name('exams.')->group(function () {

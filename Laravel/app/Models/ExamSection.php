@@ -36,7 +36,7 @@ class ExamSection extends Model
     }
 
     /**
-     * Một section có nhiều question groups (cho listening và reading)
+     * Một section có nhiều question groups (cho listening, reading và speaking)
      */
     public function questionGroups(): HasMany
     {
@@ -44,7 +44,7 @@ class ExamSection extends Model
     }
 
     /**
-     * Một section có nhiều questions trực tiếp (cho speaking và writing)
+     * Một section có nhiều questions trực tiếp (cho writing)
      */
     public function questions(): HasMany
     {
@@ -84,23 +84,21 @@ class ExamSection extends Model
     }
 
     /**
-     * Check if this section belongs to a speaking or writing skill
-     * (which uses direct questions without question groups)
+     * Check if this section belongs to a writing skill.
      */
     public function useDirectQuestions(): bool
     {
-        return $this->examSkill &&
-            ($this->examSkill->isSpeaking() || $this->examSkill->isWriting());
+        return $this->examSkill && $this->examSkill->isWriting();
     }
 
     /**
      * Check if this section uses question groups
-     * (listening and reading skills)
+     * (listening, reading and speaking skills)
      */
     public function useQuestionGroups(): bool
     {
         return $this->examSkill &&
-            ($this->examSkill->isListening() || $this->examSkill->isReading());
+            ($this->examSkill->isListening() || $this->examSkill->isReading() || $this->examSkill->isSpeaking());
     }
 
     public function skill()

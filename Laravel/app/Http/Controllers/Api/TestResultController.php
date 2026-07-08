@@ -7,6 +7,7 @@ use App\Models\TestResult;
 use App\Models\ExamQuestion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class TestResultController extends Controller
 {
@@ -23,6 +24,8 @@ class TestResultController extends Controller
             'answers.*.question_id' => 'required|exists:exam_questions,id',
             'answers.*.answer_index' => 'nullable|integer|min:0',
             'answers.*.answer' => 'nullable',
+            'answers.*.local_question_id' => 'nullable',
+            'answers.*.audio_file' => 'nullable|file|mimetypes:audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/x-m4a,audio/aac,audio/ogg,audio/webm,video/webm|max:51200',
             'answers.*.answer_sections' => 'nullable|array',
             'answers.*.answer_sections.*.key' => 'nullable|string|max:80',
             'answers.*.answer_sections.*.label' => 'nullable|string|max:120',
@@ -52,6 +55,7 @@ class TestResultController extends Controller
             // Tạo map câu trả lời
             $answersMap = [];
             $answerSectionsMap = [];
+            $audioFilesMap = [];
             foreach ($validated['answers'] as $answerData) {
                 $questionId = $answerData['question_id'];
                 $answerIndex = $answerData['answer_index'] ?? null;
@@ -61,6 +65,7 @@ class TestResultController extends Controller
                 $answerSectionsMap[$mapKey] = $this->normalizeWritingAnswerSections(
                     $answerData['answer_sections'] ?? []
                 );
+                $audioFilesMap[$mapKey] = $this->storeSpeakingAudioFile($answerData['audio_file'] ?? null);
             }
 
             // Group by section (mỗi section là 1 part)
@@ -98,6 +103,9 @@ class TestResultController extends Controller
                         'answer_sections' => $answerSectionsMap[$this->answerMapKey($questionId, $answerIndex)]
                             ?? $answerSectionsMap[$this->answerMapKey($questionId, null)]
                             ?? [],
+                        'audio_file' => $audioFilesMap[$this->answerMapKey($questionId, $answerIndex)]
+                            ?? $audioFilesMap[$this->answerMapKey($questionId, null)]
+                            ?? null,
                     ];
                 }
             }
@@ -137,6 +145,9 @@ class TestResultController extends Controller
                         'question_number' => $index + 1, // Số thứ tự trong section
                         'user_answer' => $userAnswer,
                         'answer_sections' => $data['answer_sections'] ?? [],
+                        'audio_path' => $data['audio_file']['path'] ?? null,
+                        'audio_url' => $data['audio_file']['url'] ?? null,
+                        'audio_original_name' => $data['audio_file']['original_name'] ?? null,
                         'correct_answer' => $correctAnswer,
                         'is_correct' => $isCorrect,
                         'part' => $partName,
@@ -273,6 +284,10 @@ class TestResultController extends Controller
             $this->attachWritingPrompts($result);
         }
 
+        if ($this->isSpeakingResult($result)) {
+            $this->attachSpeakingPrompts($result);
+        }
+
         return response()->json([
             'success' => true,
             'data' => $result,
@@ -284,6 +299,13 @@ class TestResultController extends Controller
         $skillType = $result->skill?->skill_type ?? $result->section?->examSkill?->skill_type;
 
         return strtolower((string) $skillType) === 'writing';
+    }
+
+    private function isSpeakingResult(TestResult $result): bool
+    {
+        $skillType = $result->skill?->skill_type ?? $result->section?->examSkill?->skill_type;
+
+        return strtolower((string) $skillType) === 'speaking';
     }
 
     private function attachWritingPrompts(TestResult $result): void
@@ -327,6 +349,49 @@ class TestResultController extends Controller
     private function getWritingPromptHtml(ExamQuestion $question): string
     {
         return trim((string) ($question->content ?: $question->feedback ?: $question->hint ?: ''));
+    }
+
+    private function attachSpeakingPrompts(TestResult $result): void
+    {
+        $answers = is_array($result->answers) ? $result->answers : [];
+        $questionIds = collect($answers)
+            ->pluck('question_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($questionIds->isEmpty()) {
+            return;
+        }
+
+        $prompts = ExamQuestion::query()
+            ->whereIn('id', $questionIds)
+            ->get(['id', 'content', 'feedback', 'hint'])
+            ->mapWithKeys(fn (ExamQuestion $question) => [
+                $question->id => $this->getSpeakingPromptHtml($question),
+            ]);
+
+        $result->answers = collect($answers)
+            ->map(function ($answer) use ($prompts) {
+                if (!is_array($answer)) {
+                    return $answer;
+                }
+
+                $prompt = $prompts->get($answer['question_id'] ?? null) ?: ($answer['prompt'] ?? '');
+
+                if ($prompt !== '') {
+                    $answer['prompt'] = $prompt;
+                    $answer['prompt_html'] = $prompt;
+                }
+
+                return $answer;
+            })
+            ->all();
+    }
+
+    private function getSpeakingPromptHtml(ExamQuestion $question): string
+    {
+        return trim((string) ($question->content ?: $question->hint ?: $question->feedback ?: ''));
     }
 
     /**
@@ -710,6 +775,23 @@ class TestResultController extends Controller
         }
 
         return trim(strip_tags((string) $answer)) !== '';
+    }
+
+    private function storeSpeakingAudioFile($file): ?array
+    {
+        if (!$file || !is_object($file) || !method_exists($file, 'store')) {
+            return null;
+        }
+
+        $path = $file->store('speaking-submissions/' . auth()->id(), 'public');
+
+        return [
+            'path' => $path,
+            'url' => Storage::disk('public')->url($path),
+            'original_name' => method_exists($file, 'getClientOriginalName')
+                ? $file->getClientOriginalName()
+                : basename($path),
+        ];
     }
 
     private function normalizeWritingAnswerSections(array $sections): array

@@ -86,9 +86,15 @@ class SkillImportTemplateExport implements WithMultipleSheets
 
     public function sheets(): array
     {
-        if ($this->skill->isWriting() || $this->skill->isSpeaking()) {
+        if ($this->skill->isWriting()) {
             return [
                 new SkillImportTemplateSheetExport('Direct Questions', $this->directQuestionRows()),
+            ];
+        }
+
+        if ($this->skill->isSpeaking()) {
+            return [
+                new SkillImportTemplateSheetExport('Speaking Topics', $this->speakingTopicRows()),
             ];
         }
 
@@ -171,6 +177,44 @@ class SkillImportTemplateExport implements WithMultipleSheets
                 'answer_no' => 2,
                 'answer_content' => 'Answer B',
                 'is_correct' => 'no',
+            ]),
+        ];
+    }
+
+    private function speakingTopicRows(): array
+    {
+        return [
+            $this->row([
+                'section_no' => 1,
+                'section_title' => 'Speaking Part 1',
+                'section_content' => 'The examiner will start by introducing him / herself and checking your identity.',
+                'group_no' => 1,
+                'group_title' => 'Films/Movies',
+                'group_question_type' => 'speaking',
+                'question_no' => 1,
+                'question_content' => 'Do you like watching films?',
+                'question_type' => 'speaking',
+                'point' => 1,
+            ]),
+            $this->row([
+                'section_no' => 1,
+                'group_no' => 1,
+                'group_title' => 'Films/Movies',
+                'group_question_type' => 'speaking',
+                'question_no' => 2,
+                'question_content' => 'What kinds of films do you like?',
+                'question_type' => 'speaking',
+                'point' => 1,
+            ]),
+            $this->row([
+                'section_no' => 1,
+                'group_no' => 2,
+                'group_title' => 'Special days',
+                'group_question_type' => 'speaking',
+                'question_no' => 1,
+                'question_content' => 'What special days are important in your country?',
+                'question_type' => 'speaking',
+                'point' => 1,
             ]),
         ];
     }

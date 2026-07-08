@@ -1,0 +1,563 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ExamQuestion;
+use App\Models\TestResult;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+
+class SpeakingSubmissionController extends Controller
+{
+    private const CRITERIA = [
+        'vocabulary' => 'VC',
+        'grammar' => 'GM',
+        'pronunciation' => 'PR',
+        'fluency' => 'FL',
+    ];
+
+    private const CRITERIA_TITLES = [
+        'vocabulary' => 'Vocabulary',
+        'grammar' => 'Grammar',
+        'pronunciation' => 'Pronunciation',
+        'fluency' => 'Fluency',
+    ];
+
+    public function index(Request $request)
+    {
+        $status = $request->input('status', 'pending');
+        $search = trim((string) $request->input('search', ''));
+
+        $query = TestResult::query()
+            ->with(['user', 'skill', 'section.examSkill', 'test', 'grader'])
+            ->where('status', 'submitted')
+            ->where(function ($query) {
+                $query->whereHas('skill', fn ($skill) => $skill->where('skill_type', 'speaking'))
+                    ->orWhereHas('section.examSkill', fn ($skill) => $skill->where('skill_type', 'speaking'));
+            });
+
+        if ($status === 'pending') {
+            $query->whereNull('speaking_feedback');
+        } elseif ($status === 'graded') {
+            $query->whereNotNull('speaking_feedback');
+        }
+
+        if ($search !== '') {
+            $query->where(function ($query) use ($search) {
+                if (is_numeric($search)) {
+                    $query->orWhere('id', (int) $search);
+                }
+
+                $query->orWhereHas('user', function ($userQuery) use ($search) {
+                    $userQuery->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+                })
+                    ->orWhereHas('skill', fn ($skill) => $skill->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('section', fn ($section) => $section->where('title', 'like', "%{$search}%"))
+                    ->orWhereHas('test', fn ($test) => $test->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        $submissions = $query->latest()->paginate(15)->appends($request->except('page'));
+
+        return view('admin.speaking-submissions.index', compact('submissions', 'status', 'search'));
+    }
+
+    public function edit(TestResult $speakingSubmission)
+    {
+        $this->ensureSpeakingSubmission($speakingSubmission);
+
+        $speakingSubmission->load(['user', 'skill', 'section.examSkill', 'test', 'grader']);
+
+        return view('admin.speaking-submissions.edit', [
+            'submission' => $speakingSubmission,
+            'criteria' => self::CRITERIA,
+            'criteriaTitles' => self::CRITERIA_TITLES,
+            'feedback' => $this->normalizeFeedback($speakingSubmission->speaking_feedback),
+            'parts' => $this->buildPartSubmissions(
+                $speakingSubmission->answers ?? [],
+                $speakingSubmission->speaking_feedback
+            ),
+        ]);
+    }
+
+    public function update(Request $request, TestResult $speakingSubmission)
+    {
+        $this->ensureSpeakingSubmission($speakingSubmission);
+
+        $validated = $request->validate([
+            'teacher_note' => 'nullable|string|max:5000',
+            'standard_title' => 'nullable|string|max:255',
+            'summary_notes' => 'nullable|array',
+            'summary_notes.*' => 'nullable|string|max:1000',
+            'parts' => 'required|array|min:1',
+            'parts.*.key' => 'required|string|max:120',
+            'parts.*.title' => 'required|string|max:255',
+            'parts.*.part_number' => 'nullable|integer|min:1|max:3',
+            'parts.*.section_id' => 'nullable|integer',
+            'parts.*.question_id' => 'nullable|integer',
+            'parts.*.prompt' => 'nullable|string',
+            'parts.*.answer' => 'nullable|string',
+            'parts.*.transcript' => 'nullable|string',
+            'parts.*.scores.vocabulary' => 'required|numeric|min:0|max:9',
+            'parts.*.scores.grammar' => 'required|numeric|min:0|max:9',
+            'parts.*.scores.pronunciation' => 'required|numeric|min:0|max:9',
+            'parts.*.scores.fluency' => 'required|numeric|min:0|max:9',
+            'parts.*.teacher_note' => 'nullable|string|max:5000',
+            'parts.*.criteria' => 'nullable|array',
+            'parts.*.criteria.*.strengths' => 'nullable|string|max:5000',
+            'parts.*.criteria.*.weaknesses' => 'nullable|string|max:5000',
+            'parts.*.details' => 'nullable|array',
+            'parts.*.details.*.original' => 'nullable|string|max:2000',
+            'parts.*.details.*.explanation' => 'nullable|string|max:5000',
+            'parts.*.details.*.correction' => 'nullable|string|max:5000',
+        ]);
+
+        $this->validateHalfBandScores($validated['parts']);
+
+        $partsFeedback = collect($validated['parts'])
+            ->map(fn ($part, $index) => $this->buildPartFeedback($part, $index))
+            ->values()
+            ->all();
+
+        $rawOverallScore = $this->calculateSpeakingOverallRaw($partsFeedback);
+        $overallScore = $rawOverallScore === null ? null : $this->roundIeltsBand($rawOverallScore);
+        $summaryNotes = collect($validated['summary_notes'] ?? [])
+            ->map(fn ($note) => trim((string) $note))
+            ->filter()
+            ->values()
+            ->all();
+
+        $speakingSubmission->update([
+            'score' => $overallScore ?? 0,
+            'speaking_feedback' => [
+                'version' => 1,
+                'scores' => [
+                    'overall' => $overallScore,
+                ],
+                'overall_score' => $overallScore,
+                'raw_overall_score' => $rawOverallScore === null ? null : round($rawOverallScore, 4),
+                'teacher_note' => trim((string) ($validated['teacher_note'] ?? '')),
+                'standard_title' => trim((string) ($validated['standard_title'] ?? '')),
+                'summary_notes' => $summaryNotes,
+                'parts' => $partsFeedback,
+                'graded_at' => Carbon::now()->toISOString(),
+            ],
+            'graded_by' => auth()->id(),
+            'graded_at' => Carbon::now(),
+        ]);
+
+        return redirect()
+            ->route('admin.speaking-submissions.edit', $speakingSubmission)
+            ->with('success', 'Đã lưu kết quả chấm Speaking theo từng part.');
+    }
+
+    private function ensureSpeakingSubmission(TestResult $submission): void
+    {
+        $submission->loadMissing(['skill', 'section.examSkill']);
+
+        $skillType = $submission->skill?->skill_type ?? $submission->section?->examSkill?->skill_type;
+
+        abort_unless($skillType === 'speaking', 404);
+    }
+
+    private function normalizeFeedback(?array $feedback): array
+    {
+        $feedback = $feedback ?? [];
+
+        return [
+            'overall_score' => $feedback['overall_score'] ?? ($feedback['scores']['overall'] ?? null),
+            'raw_overall_score' => $feedback['raw_overall_score'] ?? null,
+            'teacher_note' => (string) ($feedback['teacher_note'] ?? ''),
+            'standard_title' => (string) ($feedback['standard_title'] ?? 'TIÊU CHUẨN OWL MARK - LEVEL 6.0'),
+            'summary_notes' => $feedback['summary_notes'] ?? [
+                'Điểm nằm ở cuối cùng, nhưng em nhớ xem các lỗi được chấm cá nhân hóa theo chính bài nói của mình để cải thiện rồi hãy xem điểm sau nha!',
+                'Bài nói này được chia theo từng tiêu chí để em hiểu rõ điểm mạnh và điểm yếu của mình.',
+                'Mục tiêu là cải thiện band điểm dựa vào chính bài nói và transcript của em.',
+            ],
+        ];
+    }
+
+    private function buildPartSubmissions(array $answers, ?array $feedback): array
+    {
+        $savedParts = collect($feedback['parts'] ?? [])->keyBy('key');
+        $entries = $this->extractPartEntries($answers);
+
+        if ($entries->isEmpty() && $savedParts->isNotEmpty()) {
+            $entries = $savedParts->values()->map(fn ($part, $index) => [
+                'key' => $part['key'] ?? 'part:' . ($index + 1),
+                'title' => $part['title'] ?? 'Speaking Task ' . ($index + 1),
+                'part_number' => (int) ($part['part_number'] ?? ($index + 1)),
+                'section_id' => $part['section_id'] ?? null,
+                'question_id' => $part['question_id'] ?? null,
+                'prompt' => $part['prompt'] ?? '',
+                'answer' => $part['answer'] ?? '',
+                'transcript' => $part['transcript'] ?? '',
+                'answer_sections' => $part['answer_sections'] ?? [],
+                'audio_items' => [],
+                'answered_count' => 0,
+            ]);
+        }
+
+        if ($entries->isEmpty()) {
+            $entries = collect([[
+                'key' => 'part:1',
+                'title' => 'Speaking Task 1',
+                'part_number' => 1,
+                'section_id' => null,
+                'question_id' => null,
+                'prompt' => '',
+                'answer' => '',
+                'transcript' => '',
+                'answer_sections' => [],
+                'audio_items' => [],
+                'answered_count' => 0,
+            ]]);
+        }
+
+        return $entries
+            ->values()
+            ->map(function ($entry, $index) use ($savedParts) {
+                $saved = $savedParts->get($entry['key']) ?? [];
+                $scores = $this->normalizeCriterionScores($saved['scores'] ?? []);
+
+                return [
+                    ...$entry,
+                    'prompt' => $saved['prompt'] ?? ($entry['prompt'] ?? ''),
+                    'part_number' => $entry['part_number'] ?: $index + 1,
+                    'transcript' => $saved['transcript'] ?? ($entry['transcript'] ?? ''),
+                    'scores' => $scores,
+                    'raw_part_score' => $saved['raw_part_score'] ?? $this->calculatePartRawScore($scores),
+                    'rounded_part_score' => $saved['rounded_part_score'] ?? null,
+                    'teacher_note' => (string) ($saved['teacher_note'] ?? ''),
+                    'criteria' => $this->normalizeCriteriaFeedback($saved['criteria'] ?? []),
+                    'details' => $this->normalizeDetails($saved['details'] ?? []),
+                ];
+            })
+            ->all();
+    }
+
+    private function extractPartEntries(array $answers): \Illuminate\Support\Collection
+    {
+        $entries = collect();
+        $questionPrompts = $this->getQuestionPrompts($answers);
+
+        foreach ($answers as $answer) {
+            $partNumber = $this->inferPartNumber($answer['part'] ?? '', $entries->count() + 1);
+            $sectionId = $answer['section_id'] ?? null;
+            $questionId = $answer['question_id'] ?? null;
+            $key = $sectionId ? "section:{$sectionId}" : "part:{$partNumber}";
+            $entry = $entries->firstWhere('key', $key);
+            $questionNumber = $answer['question_number'] ?? null;
+            $prompt = trim((string) ($questionPrompts[$questionId] ?? ''));
+            $rawAnswer = trim(strip_tags((string) ($answer['user_answer'] ?? '')));
+            $answerText = $this->formatSubmittedAnswer($answer['user_answer'] ?? '');
+
+            if (!$entry) {
+                $entry = [
+                    'key' => $key,
+                    'title' => $this->formatPartTitle($answer['part'] ?? '', $partNumber),
+                    'part_number' => $partNumber,
+                    'section_id' => $sectionId,
+                    'question_id' => $questionId,
+                    'prompt_lines' => [],
+                    'answer_lines' => [],
+                    'answer_sections' => [],
+                    'audio_items' => [],
+                    'answered_count' => 0,
+                ];
+            }
+
+            if ($prompt !== '') {
+                $entry['prompt_lines'][] = trim(($questionNumber ? "{$questionNumber}. " : '') . $prompt);
+            }
+
+            if ($rawAnswer !== '') {
+                $entry['answered_count']++;
+            }
+
+            if ($answerText !== '') {
+                $entry['answer_lines'][] = trim(($questionNumber ? "{$questionNumber}. " : '') . $answerText);
+            }
+
+            $entry['answer_sections'] = array_merge(
+                $entry['answer_sections'],
+                $this->normalizeAnswerSections($answer['answer_sections'] ?? [])
+            );
+
+            if (!empty($answer['audio_url'])) {
+                $entry['audio_items'][] = [
+                    'label' => 'Question ' . ($questionNumber ?: count($entry['audio_items']) + 1),
+                    'url' => $answer['audio_url'],
+                    'name' => $answer['audio_original_name'] ?? basename((string) ($answer['audio_path'] ?? 'audio')),
+                ];
+            }
+
+            $entries = $entries->reject(fn ($item) => $item['key'] === $key)->push($entry);
+        }
+
+        return $entries->map(function ($entry) {
+            $entry['prompt'] = implode("\n\n", array_unique($entry['prompt_lines']));
+            $entry['answer'] = implode("\n\n", $entry['answer_lines']);
+            $entry['transcript'] = '';
+            $entry['answer_sections'] = collect($entry['answer_sections'])
+                ->unique(fn ($section) => implode('|', [
+                    $section['key'] ?? '',
+                    $section['label'] ?? '',
+                    $section['answer'] ?? '',
+                ]))
+                ->values()
+                ->all();
+            $entry['audio_items'] = collect($entry['audio_items'])
+                ->unique(fn ($audio) => $audio['url'] ?? '')
+                ->values()
+                ->all();
+            unset($entry['prompt_lines'], $entry['answer_lines']);
+
+            return $entry;
+        });
+    }
+
+    private function buildPartFeedback(array $part, int $index): array
+    {
+        $scores = $this->normalizeCriterionScores($part['scores'] ?? []);
+        $rawPartScore = $this->calculatePartRawScore($scores);
+        $roundedPartScore = $rawPartScore === null ? null : $this->roundIeltsBand($rawPartScore);
+
+        return [
+            'key' => $part['key'],
+            'title' => $part['title'],
+            'part_number' => (int) ($part['part_number'] ?? ($index + 1)),
+            'section_id' => $part['section_id'] ?? null,
+            'question_id' => $part['question_id'] ?? null,
+            'prompt' => trim((string) ($part['prompt'] ?? '')),
+            'answer' => trim((string) ($part['answer'] ?? '')),
+            'transcript' => trim((string) ($part['transcript'] ?? '')),
+            'scores' => [
+                ...$scores,
+                'raw_part_score' => $rawPartScore === null ? null : round($rawPartScore, 4),
+                'part_score' => $rawPartScore === null ? null : round($rawPartScore, 2),
+                'rounded_part_score' => $roundedPartScore,
+            ],
+            'raw_part_score' => $rawPartScore === null ? null : round($rawPartScore, 4),
+            'rounded_part_score' => $roundedPartScore,
+            'teacher_note' => trim((string) ($part['teacher_note'] ?? '')),
+            'criteria' => $this->buildCriteriaFeedback($part['criteria'] ?? []),
+            'details' => $this->buildDetailsFeedback($part['details'] ?? []),
+        ];
+    }
+
+    private function normalizeCriterionScores(array $scores): array
+    {
+        $normalized = [];
+
+        foreach (array_keys(self::CRITERIA) as $key) {
+            if (!isset($scores[$key]) || $scores[$key] === '') {
+                $normalized[$key] = null;
+                continue;
+            }
+
+            $normalized[$key] = (float) $scores[$key];
+        }
+
+        return $normalized;
+    }
+
+    private function buildCriteriaFeedback(array $criteria): array
+    {
+        $normalized = [];
+
+        foreach (self::CRITERIA_TITLES as $key => $title) {
+            $saved = collect($criteria)->firstWhere('key', $key);
+            $input = $criteria[$key] ?? $saved ?? [];
+
+            $normalized[] = [
+                'key' => $key,
+                'title' => $title,
+                'strengths' => trim((string) ($input['strengths'] ?? '')),
+                'weaknesses' => trim((string) ($input['weaknesses'] ?? '')),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    private function normalizeCriteriaFeedback(array $criteria): array
+    {
+        return collect($this->buildCriteriaFeedback($criteria))
+            ->mapWithKeys(fn ($item) => [$item['key'] => $item])
+            ->all();
+    }
+
+    private function buildDetailsFeedback(array $details): array
+    {
+        return collect($details)
+            ->map(fn ($detail) => [
+                'original' => trim((string) ($detail['original'] ?? '')),
+                'explanation' => trim((string) ($detail['explanation'] ?? '')),
+                'correction' => trim((string) ($detail['correction'] ?? '')),
+            ])
+            ->filter(fn ($detail) => $detail['original'] !== '' || $detail['explanation'] !== '' || $detail['correction'] !== '')
+            ->values()
+            ->all();
+    }
+
+    private function normalizeAnswerSections(array $sections): array
+    {
+        return collect($sections)
+            ->map(fn ($section, $index) => [
+                'key' => trim((string) ($section['key'] ?? '')),
+                'label' => trim((string) ($section['label'] ?? '')),
+                'order' => (int) ($section['order'] ?? ($index + 1)),
+                'answer' => trim((string) ($section['answer'] ?? '')),
+            ])
+            ->filter(fn ($section) => $section['key'] !== '' || $section['label'] !== '' || $section['answer'] !== '')
+            ->sortBy('order')
+            ->values()
+            ->all();
+    }
+
+    private function normalizeDetails(array $details): array
+    {
+        $normalized = $this->buildDetailsFeedback($details);
+
+        return empty($normalized)
+            ? [
+                ['original' => '', 'explanation' => '', 'correction' => ''],
+                ['original' => '', 'explanation' => '', 'correction' => ''],
+            ]
+            : $normalized;
+    }
+
+    private function validateHalfBandScores(array $parts): void
+    {
+        $errors = [];
+
+        foreach ($parts as $partIndex => $part) {
+            foreach (array_keys(self::CRITERIA) as $scoreKey) {
+                $score = (float) ($part['scores'][$scoreKey] ?? -1);
+                $scaled = $score * 2;
+
+                if (abs($scaled - round($scaled)) > 0.00001) {
+                    $errors["parts.{$partIndex}.scores.{$scoreKey}"] =
+                        'Điểm IELTS Speaking chỉ được nhập số nguyên hoặc .5 (ví dụ 6.0, 6.5, 7.0).';
+                }
+            }
+        }
+
+        if (!empty($errors)) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function calculatePartRawScore(array $scores): ?float
+    {
+        $criterionScores = collect(array_keys(self::CRITERIA))
+            ->map(fn ($key) => $scores[$key] ?? null)
+            ->filter(fn ($score) => is_numeric($score));
+
+        if ($criterionScores->count() !== count(self::CRITERIA)) {
+            return null;
+        }
+
+        return (float) $criterionScores->average();
+    }
+
+    private function calculateSpeakingOverallRaw(array $parts): ?float
+    {
+        $partScores = collect($parts)
+            ->pluck('raw_part_score')
+            ->filter(fn ($score) => is_numeric($score));
+
+        return $partScores->isEmpty() ? null : (float) $partScores->average();
+    }
+
+    private function roundIeltsBand(float $score): float
+    {
+        $score = max(0, min(9, $score));
+        $base = floor($score);
+        $fraction = $score - $base;
+
+        if ($fraction < 0.25) {
+            return (float) $base;
+        }
+
+        if ($fraction < 0.75) {
+            return min(9.0, $base + 0.5);
+        }
+
+        return min(9.0, $base + 1.0);
+    }
+
+    private function getQuestionPrompts(array $answers): array
+    {
+        $questionIds = collect($answers)
+            ->pluck('question_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($questionIds->isEmpty()) {
+            return [];
+        }
+
+        return ExamQuestion::query()
+            ->whereIn('id', $questionIds)
+            ->get(['id', 'content', 'feedback', 'hint'])
+            ->mapWithKeys(function (ExamQuestion $question) {
+                $prompt = $this->cleanPromptContent(
+                    $question->content ?: $question->hint ?: $question->feedback ?: ''
+                );
+
+                return [$question->id => $prompt];
+            })
+            ->all();
+    }
+
+    private function cleanPromptContent(string $content): string
+    {
+        return trim(preg_replace("/(\r\n|\r|\n){3,}/", "\n\n", $content) ?? '');
+    }
+
+    private function inferPartNumber(string $label, int $fallback): int
+    {
+        if (preg_match('/(?:task|part)\s*(\d+)/i', $label, $matches)) {
+            return (int) $matches[1];
+        }
+
+        return min(3, max(1, $fallback));
+    }
+
+    private function formatPartTitle(string $label, int $partNumber): string
+    {
+        $label = trim($label);
+
+        if ($label !== '' && preg_match('/speaking\s*(task|part)\s*\d+|part\s*\d+/i', $label)) {
+            return $label;
+        }
+
+        return 'Speaking Task ' . $partNumber;
+    }
+
+    private function formatSubmittedAnswer(mixed $answer): string
+    {
+        $value = trim(strip_tags((string) $answer));
+
+        if ($value === '') {
+            return 'Chưa nộp audio.';
+        }
+
+        if ($value === 'recorded') {
+            return 'Đã ghi âm câu trả lời.';
+        }
+
+        if (str_starts_with($value, 'uploaded:')) {
+            return 'Đã tải lên file ' . trim(substr($value, 9));
+        }
+
+        return $value;
+    }
+}

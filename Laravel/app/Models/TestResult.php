@@ -20,6 +20,7 @@ class TestResult extends Model
         'status',
         'answers',
         'writing_feedback',
+        'speaking_feedback',
         'graded_by',
         'graded_at',
     ];
@@ -27,6 +28,7 @@ class TestResult extends Model
     protected $casts = [
         'answers' => 'array',
         'writing_feedback' => 'array',
+        'speaking_feedback' => 'array',
         'score' => 'decimal:2',
         'graded_at' => 'datetime',
     ];

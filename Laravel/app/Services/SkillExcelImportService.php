@@ -30,6 +30,7 @@ class SkillExcelImportService
         'section_feedback',
         'section_filter_slugs',
         'group_no',
+        'group_title',
         'group_content',
         'group_instructions',
         'group_question_type',
@@ -128,10 +129,10 @@ class SkillExcelImportService
                 $section['filter_ids'][$filterMap[$normalizedSlug]] = $filterMap[$normalizedSlug];
             }
 
-            if ($skill->isWriting() || $skill->isSpeaking()) {
+            if ($skill->isWriting()) {
                 $this->parseDirectQuestionRow($row, $rowNumber, $section, $errors);
             } else {
-                $this->parseGroupedQuestionRow($row, $rowNumber, $section, $errors);
+                $this->parseGroupedQuestionRow($skill, $row, $rowNumber, $section, $errors);
             }
         }
 
@@ -169,7 +170,7 @@ class SkillExcelImportService
                     $section->filters()->sync($filterIds);
                 }
 
-                if ($skill->isWriting() || $skill->isSpeaking()) {
+                if ($skill->isWriting()) {
                     $this->createDirectQuestions($section, $sectionData['direct_questions'] ?? []);
                 } else {
                     $this->createQuestionGroups($section, $sectionData['groups'] ?? []);
@@ -193,6 +194,7 @@ class SkillExcelImportService
                     'groups' => array_map(function (array $group): array {
                         return [
                             'group_no' => $group['group_no'] ?? null,
+                            'title' => $group['title'] ?? '',
                             'question_type' => $group['question_type'] ?? '',
                             'instructions_preview' => $this->textPreview($group['instructions'] ?? '', 180),
                             'instructions_html' => $this->htmlPreview($group['instructions'] ?? ''),
@@ -244,7 +246,7 @@ class SkillExcelImportService
         $directQuestionNo = $this->positiveInt($row['direct_question_no']);
 
         if (!$directQuestionNo) {
-            $errors[] = $this->error($rowNumber, 'direct_question_no is required for writing/speaking imports.');
+            $errors[] = $this->error($rowNumber, 'direct_question_no is required for writing imports.');
             return;
         }
 
@@ -268,22 +270,24 @@ class SkillExcelImportService
         }
     }
 
-    private function parseGroupedQuestionRow(array $row, int $rowNumber, array &$section, array &$errors): void
+    private function parseGroupedQuestionRow(ExamSkill $skill, array $row, int $rowNumber, array &$section, array &$errors): void
     {
         $groupNo = $this->positiveInt($row['group_no']);
         $questionNo = $this->positiveInt($row['question_no']);
+        $isSpeaking = $skill->isSpeaking();
 
         if (!$groupNo) {
-            $errors[] = $this->error($rowNumber, 'group_no is required for reading/listening imports.');
+            $errors[] = $this->error($rowNumber, 'group_no is required for grouped imports.');
             return;
         }
 
         if (!$questionNo) {
-            $errors[] = $this->error($rowNumber, 'question_no is required for reading/listening imports.');
+            $errors[] = $this->error($rowNumber, 'question_no is required for grouped imports.');
             return;
         }
 
-        $groupType = $this->normalizeQuestionType($row['group_question_type'] ?: $row['question_type'] ?: 'multiple_choice');
+        $defaultType = $isSpeaking ? 'speaking' : 'multiple_choice';
+        $groupType = $this->normalizeQuestionType($row['group_question_type'] ?: $row['question_type'] ?: $defaultType);
         $questionType = $this->normalizeQuestionType($row['question_type'] ?: $groupType);
 
         if (!$this->isAllowedQuestionType($groupType)) {
@@ -296,9 +300,9 @@ class SkillExcelImportService
 
         $fixedChoiceAnswer = null;
 
-        if ($row['answer_content'] === '') {
+        if (!$isSpeaking && $row['answer_content'] === '') {
             $errors[] = $this->error($rowNumber, 'answer_content is required for reading/listening imports.');
-        } elseif ($this->isFixedChoiceQuestionType($questionType)) {
+        } elseif (!$isSpeaking && $this->isFixedChoiceQuestionType($questionType)) {
             $fixedChoiceAnswer = $this->normalizeFixedChoiceAnswer($questionType, $row['answer_content']);
 
             if ($fixedChoiceAnswer === null) {
@@ -310,6 +314,7 @@ class SkillExcelImportService
         }
 
         $group =& $this->group($section['groups'], $groupNo);
+        $this->fillFirstValue($group, 'title', $row['group_title']);
         $this->fillFirstValue($group, 'content', $this->editorHtml($row['group_content']));
         $this->fillFirstValue($group, 'instructions', $this->editorHtml($row['group_instructions']));
         if ($row['group_question_type'] !== '' || $row['question_type'] !== '' || empty($group['questions'])) {
@@ -343,6 +348,10 @@ class SkillExcelImportService
             } else {
                 $question['point'] = (float) $row['point'];
             }
+        }
+
+        if ($isSpeaking) {
+            return;
         }
 
         if ($this->isFixedChoiceQuestionType($questionType) && !empty($question['answers'])) {
@@ -380,6 +389,7 @@ class SkillExcelImportService
 
             /** @var ExamQuestionGroup $group */
             $group = $section->questionGroups()->create([
+                'title' => $groupData['title'] ?? null,
                 'content' => $groupData['content'] ?? '',
                 'question_type' => $groupData['question_type'] ?? 'multiple_choice',
                 'instructions' => $groupData['instructions'] ?? null,
@@ -666,6 +676,7 @@ class SkillExcelImportService
         if (!isset($groups[$groupNo])) {
             $groups[$groupNo] = [
                 'group_no' => $groupNo,
+                'title' => '',
                 'content' => '',
                 'instructions' => '',
                 'question_type' => 'multiple_choice',
