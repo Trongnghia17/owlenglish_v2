@@ -100,6 +100,7 @@ Route::middleware(['auth', 'role:1,2,3,4,5'])->prefix('admin')->name('admin.')->
     // Speaking grading
     Route::get('speaking-submissions', [SpeakingSubmissionController::class, 'index'])->name('speaking-submissions.index');
     Route::get('speaking-submissions/{speakingSubmission}/edit', [SpeakingSubmissionController::class, 'edit'])->name('speaking-submissions.edit');
+    Route::post('speaking-submissions/{speakingSubmission}/transcribe', [SpeakingSubmissionController::class, 'transcribe'])->name('speaking-submissions.transcribe');
     Route::put('speaking-submissions/{speakingSubmission}', [SpeakingSubmissionController::class, 'update'])->name('speaking-submissions.update');
 
     // Exam Test Management Routes

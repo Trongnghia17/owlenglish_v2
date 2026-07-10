@@ -248,27 +248,25 @@ export default function SelectExamModeModal({ isOpen, onClose, skill, examType }
           ) : (
             <>
               {/* Full Test Mode */}
-              {!isSpeakingSkill && (
-                <div className="select-exam-modal__section">
-                  <div className="select-exam-modal__section-header">
-                    <div>
-                      <h3 className="select-exam-modal__section-title">Mô phỏng thi thật</h3>
-                      <p className="select-exam-modal__section-description">
-                        Bạn sẽ làm 1 lần toàn bộ bài thi
-                      </p>
-                    </div>
-                    <button
-                      className="select-exam-modal__button"
-                      onClick={handleFullTestClick}
-                    >
-                      Thi ngay
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path d="M3.33334 8H12.6667M12.6667 8L8.00001 3.33333M12.6667 8L8.00001 12.6667" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </button>
+              <div className="select-exam-modal__section">
+                <div className="select-exam-modal__section-header">
+                  <div>
+                    <h3 className="select-exam-modal__section-title">Mô phỏng thi thật</h3>
+                    <p className="select-exam-modal__section-description">
+                      Bạn sẽ làm 1 lần toàn bộ bài thi
+                    </p>
                   </div>
+                  <button
+                    className="select-exam-modal__button"
+                    onClick={handleFullTestClick}
+                  >
+                    Thi ngay
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="M3.33334 8H12.6667M12.6667 8L8.00001 3.33333M12.6667 8L8.00001 12.6667" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
                 </div>
-              )}
+              </div>
 
               {/* Practice Mode */}
               {sections.length > 0 && (

@@ -7,7 +7,10 @@ use App\Models\ExamQuestion;
 use App\Models\TestResult;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 class SpeakingSubmissionController extends Controller
 {
@@ -23,6 +26,20 @@ class SpeakingSubmissionController extends Controller
         'grammar' => 'Grammar',
         'pronunciation' => 'Pronunciation',
         'fluency' => 'Fluency',
+    ];
+
+    private const TRANSCRIPTION_SUPPORTED_EXTENSIONS = [
+        'aac',
+        'flac',
+        'm4a',
+        'mp3',
+        'mp4',
+        'mpeg',
+        'mpga',
+        'oga',
+        'ogg',
+        'webm',
+        'wav',
     ];
 
     public function index(Request $request)
@@ -153,6 +170,55 @@ class SpeakingSubmissionController extends Controller
         return redirect()
             ->route('admin.speaking-submissions.edit', $speakingSubmission)
             ->with('success', 'Đã lưu kết quả chấm Speaking theo từng part.');
+    }
+
+    public function transcribe(Request $request, TestResult $speakingSubmission)
+    {
+        $this->ensureSpeakingSubmission($speakingSubmission);
+
+        $validated = $request->validate([
+            'part_key' => 'required|string|max:120',
+        ]);
+
+        $audioFiles = $this->findPartAudioFiles(
+            $speakingSubmission->answers ?? [],
+            $validated['part_key']
+        );
+
+        if (empty($audioFiles)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Part này chưa có file audio để tạo transcript.',
+            ], 422);
+        }
+
+        try {
+            $transcripts = collect($audioFiles)
+                ->map(function (array $audioFile, int $index) use ($audioFiles) {
+                    $text = $this->transcribeAudioFile($audioFile);
+                    $label = $audioFile['label'] ?? 'Audio ' . ($index + 1);
+
+                    return count($audioFiles) > 1
+                        ? trim($label . ":\n" . $text)
+                        : $text;
+                })
+                ->filter()
+                ->values()
+                ->all();
+
+            return response()->json([
+                'success' => true,
+                'text' => implode("\n\n", $transcripts),
+                'audio_count' => count($audioFiles),
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage() ?: 'Không tạo được transcript từ audio.',
+            ], 422);
+        }
     }
 
     private function ensureSpeakingSubmission(TestResult $submission): void
@@ -540,6 +606,169 @@ class SpeakingSubmissionController extends Controller
         }
 
         return 'Speaking Task ' . $partNumber;
+    }
+
+    private function findPartAudioFiles(array $answers, string $partKey): array
+    {
+        $audioFiles = [];
+
+        foreach ($answers as $answer) {
+            if (!is_array($answer)) {
+                continue;
+            }
+
+            $sectionId = $answer['section_id'] ?? null;
+            $partNumber = $this->inferPartNumber($answer['part'] ?? '', count($audioFiles) + 1);
+            $answerPartKey = $sectionId ? "section:{$sectionId}" : "part:{$partNumber}";
+
+            if ($answerPartKey !== $partKey || empty($answer['audio_path'])) {
+                continue;
+            }
+
+            $questionNumber = $answer['question_number'] ?? null;
+
+            $audioFiles[] = [
+                'path' => $answer['audio_path'],
+                'name' => $answer['audio_original_name'] ?? basename((string) $answer['audio_path']),
+                'label' => 'Question ' . ($questionNumber ?: count($audioFiles) + 1),
+            ];
+        }
+
+        return collect($audioFiles)
+            ->unique('path')
+            ->values()
+            ->all();
+    }
+
+    private function transcribeAudioFile(array $audioFile): string
+    {
+        $disk = Storage::disk('public');
+        $path = (string) ($audioFile['path'] ?? '');
+
+        if ($path === '' || !$disk->exists($path)) {
+            throw new \RuntimeException('Không tìm thấy file audio đã nộp.');
+        }
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        if (!in_array($extension, self::TRANSCRIPTION_SUPPORTED_EXTENSIONS, true)) {
+            throw new \RuntimeException(
+                'Định dạng audio này chưa hỗ trợ tạo transcript. Hỗ trợ: ' . implode(', ', self::TRANSCRIPTION_SUPPORTED_EXTENSIONS) . '.'
+            );
+        }
+
+        $maxAudioMb = (int) config('services.faster_whisper.max_audio_mb', 200);
+
+        if ($maxAudioMb > 0 && $disk->size($path) > ($maxAudioMb * 1024 * 1024)) {
+            throw new \RuntimeException("File audio vượt quá {$maxAudioMb} MB nên chưa thể tạo transcript tự động.");
+        }
+
+        $absolutePath = $disk->path($path);
+        $python = trim((string) config('services.faster_whisper.python', 'python'));
+        $scriptPath = $this->resolveLocalPath(
+            trim((string) config('services.faster_whisper.script', 'scripts/faster_whisper_transcribe.py'))
+        );
+        $model = trim((string) config('services.faster_whisper.model', 'small.en'));
+
+        if ($python === '') {
+            throw new \RuntimeException('Chưa cấu hình Python để chạy faster-whisper.');
+        }
+
+        if ($model === '') {
+            throw new \RuntimeException('Chưa cấu hình model faster-whisper.');
+        }
+
+        if ($scriptPath === '' || !is_file($scriptPath)) {
+            throw new \RuntimeException('Không tìm thấy script faster-whisper để tạo transcript.');
+        }
+
+        $device = trim((string) config('services.faster_whisper.device', 'cpu')) ?: 'cpu';
+        $computeType = trim((string) config('services.faster_whisper.compute_type', 'int8')) ?: 'int8';
+        $beamSize = max(1, (int) config('services.faster_whisper.beam_size', 5));
+
+        $arguments = [
+            $python,
+            $scriptPath,
+            $absolutePath,
+            '--model',
+            $model,
+            '--device',
+            $device,
+            '--compute-type',
+            $computeType,
+            '--beam-size',
+            (string) $beamSize,
+        ];
+
+        $language = trim((string) config('services.faster_whisper.language', 'en'));
+
+        if ($language !== '') {
+            $arguments[] = '--language';
+            $arguments[] = $language;
+        }
+
+        $process = new Process($arguments, base_path(), [
+            'PYTHONIOENCODING' => 'utf-8',
+            'PYTHONUTF8' => '1',
+        ]);
+        $timeout = (int) config('services.faster_whisper.timeout', 300);
+        $process->setTimeout($timeout > 0 ? $timeout : null);
+
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException) {
+            throw new \RuntimeException('Tạo transcript quá lâu, hãy tăng FASTER_WHISPER_TIMEOUT hoặc dùng model nhỏ hơn.');
+        }
+
+        $output = trim($process->getOutput());
+        $payload = $this->decodeTranscriptionPayload($output);
+
+        if (!$process->isSuccessful()) {
+            $message = is_array($payload) ? trim((string) ($payload['message'] ?? '')) : '';
+            $message = $message !== '' ? $message : trim($process->getErrorOutput() ?: $output);
+
+            throw new \RuntimeException($message ?: 'faster-whisper chưa xử lý được file audio này.');
+        }
+
+        if (!is_array($payload)) {
+            throw new \RuntimeException('faster-whisper không trả về kết quả hợp lệ.');
+        }
+
+        if (($payload['success'] ?? false) !== true) {
+            throw new \RuntimeException(
+                trim((string) ($payload['message'] ?? 'faster-whisper chưa xử lý được file audio này.'))
+            );
+        }
+
+        return trim((string) ($payload['text'] ?? ''));
+    }
+
+    private function resolveLocalPath(string $path): string
+    {
+        if ($path === '') {
+            return '';
+        }
+
+        if (preg_match('/^[A-Za-z]:[\\\\\\/]/', $path) || str_starts_with($path, '/') || str_starts_with($path, '\\\\')) {
+            return $path;
+        }
+
+        return base_path($path);
+    }
+
+    private function decodeTranscriptionPayload(string $output): ?array
+    {
+        if ($output === '') {
+            return null;
+        }
+
+        try {
+            $payload = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        return is_array($payload) ? $payload : null;
     }
 
     private function formatSubmittedAnswer(mixed $answer): string

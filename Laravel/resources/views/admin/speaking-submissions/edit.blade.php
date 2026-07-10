@@ -224,9 +224,20 @@
 
                                         <div class="speaking-grade-section-body">
                                             <div class="speaking-transcript-editor">
-                                                <label class="form-label fw-semibold">Transcript của {{ $partTitle }}</label>
+                                                <div class="speaking-transcript-heading">
+                                                    <label class="form-label fw-semibold mb-0">Transcript của {{ $partTitle }}</label>
+                                                    @if(!empty($part['audio_items']))
+                                                        <button type="button"
+                                                            class="btn btn-sm btn-outline-primary speaking-transcribe-button"
+                                                            data-transcribe-audio
+                                                            data-part-key="{{ $part['key'] ?? 'part:' . ($partIndex + 1) }}">
+                                                            <i class="bi bi-magic me-1"></i>Tạo transcript từ audio
+                                                        </button>
+                                                    @endif
+                                                </div>
                                                 <textarea name="parts[{{ $partIndex }}][transcript]" class="form-control" rows="8"
                                                     placeholder="Nhập transcript bài nói để học sinh xem highlight lỗi">{{ $part['transcript'] ?? '' }}</textarea>
+                                                <div class="speaking-transcribe-status" aria-live="polite"></div>
                                             </div>
 
                                             <div class="speaking-task-note-editor">
@@ -759,6 +770,34 @@
                 margin-bottom: 14px;
             }
 
+            .speaking-transcript-heading {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                margin-bottom: 8px;
+            }
+
+            .speaking-transcribe-button {
+                flex: 0 0 auto;
+            }
+
+            .speaking-transcribe-status {
+                min-height: 20px;
+                margin-top: 6px;
+                color: #4b5563;
+                font-size: 13px;
+                font-weight: 600;
+            }
+
+            .speaking-transcribe-status.is-success {
+                color: #047857;
+            }
+
+            .speaking-transcribe-status.is-error {
+                color: #dc2626;
+            }
+
             .speaking-criteria-list,
             .speaking-detail-list {
                 display: flex;
@@ -841,9 +880,14 @@
 
                 .speaking-grade-section-header--detail,
                 .speaking-task-card-header,
+                .speaking-transcript-heading,
                 .speaking-admin-panel-header {
                     align-items: flex-start;
                     flex-direction: column;
+                }
+
+                .speaking-transcribe-button {
+                    width: 100%;
                 }
             }
         </style>
@@ -853,6 +897,8 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 const template = document.getElementById('detail-row-template');
+                const transcribeUrl = @json(route('admin.speaking-submissions.transcribe', $submission));
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
                 const formatBand = (value) => Number.isFinite(value) ? value.toFixed(1) : '-';
                 const formatRaw = (value) => Number.isFinite(value) ? `Raw ${value.toFixed(4)}` : 'Chưa đủ 4 tiêu chí';
                 const roundIeltsBand = (score) => {
@@ -924,7 +970,74 @@
                 });
                 calculateOverallScore();
 
+                const setTranscribeStatus = (partCard, message, type = '') => {
+                    const status = partCard?.querySelector('.speaking-transcribe-status');
+                    if (!status) return;
+
+                    status.textContent = message;
+                    status.classList.toggle('is-success', type === 'success');
+                    status.classList.toggle('is-error', type === 'error');
+                };
+
+                const transcribeAudio = async (button) => {
+                    const partCard = button.closest('[data-part-card]');
+                    const transcript = partCard?.querySelector('textarea[name$="[transcript]"]');
+
+                    if (!partCard || !transcript || !button.dataset.partKey) return;
+
+                    if (
+                        transcript.value.trim() !== '' &&
+                        !window.confirm('Transcript hiện tại sẽ bị thay bằng nội dung tạo từ audio. Bạn muốn tiếp tục?')
+                    ) {
+                        return;
+                    }
+
+                    const originalHtml = button.dataset.originalHtml || button.innerHTML;
+                    button.dataset.originalHtml = originalHtml;
+                    button.disabled = true;
+                    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang tạo...';
+                    setTranscribeStatus(partCard, 'Đang tạo transcript từ audio, vui lòng đợi...');
+
+                    try {
+                        const response = await fetch(transcribeUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken || '',
+                            },
+                            body: JSON.stringify({
+                                part_key: button.dataset.partKey,
+                            }),
+                        });
+                        const payload = await response.json().catch(() => ({}));
+
+                        if (!response.ok || !payload.success) {
+                            throw new Error(payload.message || 'Không tạo được transcript từ audio.');
+                        }
+
+                        transcript.value = payload.text || '';
+                        transcript.dispatchEvent(new Event('input', { bubbles: true }));
+                        setTranscribeStatus(
+                            partCard,
+                            `Đã tạo transcript từ ${payload.audio_count || 1} audio. Giáo viên nên nghe lại và chỉnh sửa nếu cần.`,
+                            'success'
+                        );
+                    } catch (error) {
+                        setTranscribeStatus(partCard, error.message || 'Không tạo được transcript từ audio.', 'error');
+                    } finally {
+                        button.disabled = false;
+                        button.innerHTML = originalHtml;
+                    }
+                };
+
                 document.addEventListener('click', function (event) {
+                    const transcribeButton = event.target.closest('[data-transcribe-audio]');
+                    if (transcribeButton) {
+                        transcribeAudio(transcribeButton);
+                        return;
+                    }
+
                     const toggleButton = event.target.closest('.toggle-grade-section');
                     if (toggleButton) {
                         const section = toggleButton.closest('.speaking-grade-section');

@@ -125,41 +125,60 @@ const SpeakingTest = () => {
         setSectionData(null);
         setTimeRemaining(DEFAULT_SPEAKING_TIME_LIMIT_SECONDS);
 
-        let skill = null;
-        let selectedSection = null;
-        let selectedSectionIndex = 0;
-
         if (sectionId) {
           const [skillResponse, sectionResponse] = await Promise.all([
             getSkillById(skillId),
             getSectionById(sectionId, { with_questions: true })
           ]);
 
-          skill = skillResponse.data?.data || skillResponse.data;
-          selectedSection = sectionResponse.data?.data || sectionResponse.data;
-        } else {
+          const skill = skillResponse.data?.data || skillResponse.data;
+          const selectedSection = sectionResponse.data?.data || sectionResponse.data;
+
+          if (!selectedSection) {
+            throw new Error('Không tìm thấy section Speaking');
+          }
+
+          const selectedPart = inferSpeakingPartNumber(selectedSection, 1);
+          const normalized = normalizeSpeakingSection(selectedSection, selectedPart, 1);
+
+          setSkillData(skill);
+          setSectionData(selectedSection);
+          setTimeRemaining(
+            selectedSection?.time_limit
+              ? getSpeakingTimeLimitSeconds(selectedSection)
+              : getSpeakingTimeLimitSeconds(skill)
+          );
+          applyNormalizedGroups(normalized.groups, selectedPart);
+          return;
+        }
+
+        if (skillId) {
           const response = await getSkillById(skillId, { with_sections: true });
-          skill = response.data?.data || response.data;
+          const skill = response.data?.data || response.data;
           const sections = skill?.sections || [];
+          const allGroups = [];
+          let nextQuestionNumber = 1;
 
-          selectedSection = sections[0] || null;
+          if (sections.length === 0) {
+            throw new Error('Không tìm thấy section Speaking');
+          }
+
+          sections.forEach((section, sectionIndex) => {
+            const partNumber = inferSpeakingPartNumber(section, sectionIndex + 1);
+            const normalized = normalizeSpeakingSection(section, partNumber, nextQuestionNumber);
+
+            allGroups.push(...normalized.groups);
+            nextQuestionNumber = normalized.nextQuestionNumber;
+          });
+
+          setSkillData(skill);
+          setSectionData(null);
+          setTimeRemaining(getSpeakingTimeLimitSeconds(skill));
+          applyNormalizedGroups(allGroups, allGroups[0]?.part || 1);
+          return;
         }
 
-        if (!selectedSection) {
-          throw new Error('Không tìm thấy section Speaking');
-        }
-
-        const selectedPart = inferSpeakingPartNumber(selectedSection, selectedSectionIndex + 1);
-        const normalized = normalizeSpeakingSection(selectedSection, selectedPart, 1);
-
-        setSkillData(skill);
-        setSectionData(selectedSection);
-        setTimeRemaining(
-          selectedSection?.time_limit
-            ? getSpeakingTimeLimitSeconds(selectedSection)
-            : getSpeakingTimeLimitSeconds(skill)
-        );
-        applyNormalizedGroups(normalized.groups, selectedPart);
+        throw new Error('Không tìm thấy dữ liệu Speaking');
       } catch (error) {
         console.error('Error fetching speaking exam:', error);
       } finally {
