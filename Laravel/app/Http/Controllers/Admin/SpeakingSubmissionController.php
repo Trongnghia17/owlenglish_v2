@@ -354,10 +354,15 @@ class SpeakingSubmissionController extends Controller
                 $this->normalizeAnswerSections($answer['answer_sections'] ?? [])
             );
 
-            if (!empty($answer['audio_url'])) {
+            $audioUrl = $this->resolvePublicMediaUrl(
+                $answer['audio_path'] ?? '',
+                $answer['audio_url'] ?? ''
+            );
+
+            if ($audioUrl !== '') {
                 $entry['audio_items'][] = [
                     'label' => 'Question ' . ($questionNumber ?: count($entry['audio_items']) + 1),
-                    'url' => $answer['audio_url'],
+                    'url' => $audioUrl,
                     'name' => $answer['audio_original_name'] ?? basename((string) ($answer['audio_path'] ?? 'audio')),
                 ];
             }
@@ -414,6 +419,62 @@ class SpeakingSubmissionController extends Controller
             'criteria' => $this->buildCriteriaFeedback($part['criteria'] ?? []),
             'details' => $this->buildDetailsFeedback($part['details'] ?? []),
         ];
+    }
+
+    private function resolvePublicMediaUrl(string $path, string $fallbackUrl = ''): string
+    {
+        $mediaPath = $this->normalizePublicMediaPath($path);
+
+        if ($mediaPath === '' && $this->isLocalPublicMediaUrl($fallbackUrl)) {
+            $mediaPath = $this->normalizePublicMediaPath($fallbackUrl);
+        }
+
+        if ($mediaPath === '') {
+            return trim($fallbackUrl);
+        }
+
+        $encodedPath = collect(explode('/', $mediaPath))
+            ->filter(fn ($segment) => $segment !== '')
+            ->map(fn ($segment) => rawurlencode($segment))
+            ->implode('/');
+
+        return url('/api/public/media/' . $encodedPath);
+    }
+
+    private function isLocalPublicMediaUrl(string $url): bool
+    {
+        $url = trim($url);
+
+        if ($url === '') {
+            return false;
+        }
+
+        $parsedPath = parse_url($url, PHP_URL_PATH);
+        $path = ltrim(is_string($parsedPath) ? $parsedPath : $url, '/');
+
+        return !str_contains($url, '://')
+            || str_starts_with($path, 'storage/')
+            || str_starts_with($path, 'api/public/media/');
+    }
+
+    private function normalizePublicMediaPath(string $path): string
+    {
+        $path = trim($path);
+
+        if ($path === '') {
+            return '';
+        }
+
+        $parsedPath = parse_url($path, PHP_URL_PATH);
+        $path = is_string($parsedPath) && $parsedPath !== '' ? $parsedPath : $path;
+        $path = rawurldecode(ltrim($path, '/'));
+        $path = preg_replace('#^(?:storage|api/public/media)/#', '', $path) ?? '';
+
+        if ($path === '' || str_contains($path, '..')) {
+            return '';
+        }
+
+        return $path;
     }
 
     private function normalizeCriterionScores(array $scores): array

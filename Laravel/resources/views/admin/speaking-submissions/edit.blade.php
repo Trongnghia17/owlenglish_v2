@@ -136,6 +136,13 @@
                                             {!! nl2br(e($part['answer'] ?? 'Học sinh chưa có audio.')) !!}
                                         </div>
 
+                                        <div class="speaking-essay-label">Transcript bài nói</div>
+                                        <div class="speaking-essay-preview speaking-student-transcript-preview {{ trim((string) ($part['transcript'] ?? '')) === '' ? 'is-empty' : '' }}"
+                                            data-student-transcript-preview
+                                            data-empty-text="Chưa có transcript.">
+                                            {!! nl2br(e(trim((string) ($part['transcript'] ?? '')) !== '' ? $part['transcript'] : 'Chưa có transcript.')) !!}
+                                        </div>
+
                                         @if(!empty($part['audio_items']))
                                             <div class="speaking-essay-label">Audio đã nộp</div>
                                             <div class="speaking-audio-list">
@@ -529,6 +536,17 @@
                 color: #0a0a0a;
                 font-weight: 700;
                 white-space: pre-wrap;
+            }
+
+            .speaking-student-transcript-preview {
+                border: 1px solid #bfdbfe;
+                background: #eff6ff;
+                white-space: pre-wrap;
+            }
+
+            .speaking-student-transcript-preview.is-empty {
+                color: #64748b;
+                font-style: italic;
             }
 
             .speaking-prompt-preview p {
@@ -978,6 +996,22 @@
                     status.classList.toggle('is-success', type === 'success');
                     status.classList.toggle('is-error', type === 'error');
                 };
+
+                const updateStudentTranscriptPreview = (transcript) => {
+                    const tabPane = transcript.closest('.tab-pane');
+                    const preview = tabPane?.querySelector('[data-student-transcript-preview]');
+                    if (!preview) return;
+
+                    const text = transcript.value.trim();
+                    const emptyText = preview.dataset.emptyText || 'Chưa có transcript.';
+                    preview.textContent = text || emptyText;
+                    preview.classList.toggle('is-empty', text === '');
+                };
+
+                document.querySelectorAll('textarea[name$="[transcript]"]').forEach((transcript) => {
+                    transcript.addEventListener('input', () => updateStudentTranscriptPreview(transcript));
+                    updateStudentTranscriptPreview(transcript);
+                });
 
                 const transcribeAudio = async (button) => {
                     const partCard = button.closest('[data-part-card]');
