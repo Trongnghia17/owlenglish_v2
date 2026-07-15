@@ -12,9 +12,20 @@ import '../TestLayout.css';
 import '../writing/WritingFeedbackResult.css';
 import './SpeakingFeedbackResult.css';
 
+const SPEAKING_SCORE_COLORS = {
+  overall: '#2563eb',
+  vocabulary: '#6920e0',
+  grammar: '#2563eb',
+  pronunciation: '#10b981',
+  fluency: '#facc15'
+};
+
 const SCORE_ITEMS = [
-  { key: 'overall', label: 'Overall', color: '#2563eb', tone: 'primary' },
-  ...SPEAKING_CRITERIA_ITEMS
+  { key: 'overall', label: 'Overall', color: SPEAKING_SCORE_COLORS.overall, tone: 'primary' },
+  ...SPEAKING_CRITERIA_ITEMS.map((item) => ({
+    ...item,
+    color: SPEAKING_SCORE_COLORS[item.key] || item.color
+  }))
 ];
 
 const ROUNDING_NOTE =
@@ -161,6 +172,88 @@ const answerStatusText = (answer) => {
   return value;
 };
 
+const isSubmittedAudioMarker = (value = '') => {
+  const text = stripHtml(value);
+
+  return text === 'recorded' || text.startsWith('uploaded:');
+};
+
+const prefixQuestionNumber = (number, text) => {
+  const cleanText = stripHtml(text);
+
+  if (!cleanText) return '';
+  if (/^\d+\s*[.)]\s+/.test(cleanText)) return cleanText;
+
+  return `${number}. ${cleanText}`;
+};
+
+const stripLeadingQuestionNumber = (value = '') =>
+  stripHtml(value)
+    .replace(/^\s*\d+\s*[.)]\s*/, '')
+    .trim();
+
+const parseNumberedBlocks = (value = '') => {
+  const text = stripHtml(value)
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
+
+  if (!text) return [];
+
+  const starts = [];
+  const pattern = /(^|\n|\s)(\d{1,2})\s*[.)]\s+/g;
+  let match = pattern.exec(text);
+
+  while (match) {
+    starts.push({
+      number: Number(match[2]),
+      start: match.index + match[1].length,
+      contentStart: pattern.lastIndex
+    });
+    match = pattern.exec(text);
+  }
+
+  if (starts.length === 0 || starts[0].start > 2) {
+    return [];
+  }
+
+  return starts
+    .map((item, index) => ({
+      number: item.number,
+      text: text.slice(item.contentStart, starts[index + 1]?.start ?? text.length).trim()
+    }))
+    .filter((item) => item.text);
+};
+
+const getAnswerPrompt = (answer) =>
+  answer?.prompt_html || answer?.prompt || answer?.question_prompt || '';
+
+const getQuestionTranscript = (answer) => {
+  const transcript = stripHtml(answer?.question_transcript || '');
+
+  if (transcript) return transcript;
+
+  const userAnswer = stripHtml(answer?.user_answer);
+
+  return userAnswer && !isSubmittedAudioMarker(userAnswer) ? userAnswer : '';
+};
+
+const getPartTranscript = (answer) =>
+  stripHtml(answer?.part_transcript || answer?.transcript || '');
+
+const normalizeComparableText = (value) =>
+  stripHtml(value)
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const isSavedFeedbackForCurrentPrompt = (part, entry = {}) => {
+  const currentPrompt = normalizeComparableText(entry.prompt);
+  const savedPrompt = normalizeComparableText(part?.prompt_html || part?.prompt);
+
+  return !currentPrompt || !savedPrompt || currentPrompt === savedPrompt;
+};
+
 const getSpeakingEntries = (result) => {
   const answers = Array.isArray(result?.answers) ? result.answers : [];
   const entriesByKey = new Map();
@@ -173,31 +266,56 @@ const getSpeakingEntries = (result) => {
       label: formatPartTitle(answer?.part || '', partNumber),
       partNumber,
       prompts: [],
-      transcriptLines: []
+      transcriptLines: [],
+      fallbackTranscriptLines: [],
+      questionItems: [],
+      partTranscript: ''
     };
-    const prompt = stripHtml(answer?.prompt || answer?.question_prompt || '');
+    const questionNumber = answer?.question_number || entry.prompts.length + 1;
+    const prompt = stripHtml(getAnswerPrompt(answer));
+    const questionTranscript = getQuestionTranscript(answer);
+    const partTranscript = getPartTranscript(answer);
 
     if (prompt) {
-      entry.prompts.push(`${answer?.question_number || index + 1}. ${prompt}`);
+      entry.prompts.push(prefixQuestionNumber(questionNumber || index + 1, prompt));
     }
 
-    entry.transcriptLines.push(
-      `${answer?.question_number || entry.transcriptLines.length + 1}. ${answerStatusText(answer)}`
-    );
+    if (partTranscript) {
+      entry.partTranscript = partTranscript;
+    }
+
+    if (questionTranscript) {
+      entry.transcriptLines.push(prefixQuestionNumber(questionNumber, questionTranscript));
+    } else {
+      entry.fallbackTranscriptLines.push(prefixQuestionNumber(questionNumber, answerStatusText(answer)));
+    }
+
+    entry.questionItems.push({
+      number: questionNumber,
+      prompt,
+      transcript: questionTranscript,
+      fallbackTranscript: answerStatusText(answer)
+    });
+
     entriesByKey.set(key, entry);
   });
 
   return Array.from(entriesByKey.values()).map((entry) => ({
     ...entry,
-    prompt: entry.prompts.join('\n'),
-    promptHtml: formatPromptHtml(entry.prompts.join('\n')),
-    transcript: entry.transcriptLines.join('\n\n')
+    prompt: Array.from(new Set(entry.prompts)).join('\n'),
+    promptHtml: formatPromptHtml(Array.from(new Set(entry.prompts)).join('\n')),
+    transcript: entry.transcriptLines.join('\n\n') || entry.partTranscript || entry.fallbackTranscriptLines.join('\n\n'),
+    hasCurrentTranscript: entry.transcriptLines.length > 0 || Boolean(entry.partTranscript)
   }));
 };
 
 const getPartPromptHtml = (part, entry = {}) => {
   const savedPromptHtml = part?.prompt_html || '';
   const savedPrompt = part?.prompt || '';
+
+  if (entry.promptHtml) {
+    return entry.promptHtml;
+  }
 
   if (savedPromptHtml) {
     return formatPromptHtml(savedPromptHtml);
@@ -244,14 +362,19 @@ const normalizeSpeakingParts = (result, feedback) => {
         entries.find((item) => item.partNumber === partNumber || item.key === part?.key) ||
         entries[index] ||
         {};
+      const savedTranscript = stripHtml(part?.transcript || part?.answer);
+      const canUseSavedTranscript = isSavedFeedbackForCurrentPrompt(part, entry);
 
       return {
         key: part?.key || entry.key || `part:${partNumber}`,
         label: part?.title || entry.label || `Speaking Task ${partNumber}`,
         partNumber,
-        prompt: stripHtml(part?.prompt) || entry.prompt || '',
+        prompt: entry.prompt || stripHtml(part?.prompt) || '',
         promptHtml: getPartPromptHtml(part, entry),
-        transcript: stripHtml(part?.transcript || part?.answer) || entry.transcript || '',
+        transcript: entry.hasCurrentTranscript
+          ? entry.transcript
+          : (canUseSavedTranscript ? savedTranscript : '') || entry.transcript || '',
+        questionItems: entry.questionItems || part?.question_items || part?.questionItems || [],
         scores: part?.scores || {},
         rawPartScore: part?.raw_part_score ?? part?.scores?.raw_part_score ?? null,
         roundedPartScore: part?.rounded_part_score ?? part?.scores?.rounded_part_score ?? null,
@@ -278,6 +401,49 @@ const splitParagraphs = (text) =>
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
+
+const buildQuestionAnswers = (part) => {
+  const promptBlocks = parseNumberedBlocks(part?.prompt || stripHtml(part?.promptHtml));
+  const transcriptBlocks = parseNumberedBlocks(part?.transcript);
+  const wholeTranscript = stripLeadingQuestionNumber(part?.transcript);
+  const transcriptByNumber = new Map(
+    transcriptBlocks.map((block) => [block.number, stripLeadingQuestionNumber(block.text)])
+  );
+
+  if (promptBlocks.length > 0) {
+    return promptBlocks.map((block) => ({
+      number: block.number,
+      question: stripLeadingQuestionNumber(block.text),
+      answer:
+        transcriptByNumber.get(block.number) ||
+        (transcriptBlocks.length === 0 && block.number === promptBlocks[0]?.number
+          ? wholeTranscript
+          : '') ||
+        (promptBlocks.length === 1 && transcriptBlocks.length === 0
+          ? wholeTranscript
+          : '')
+    }));
+  }
+
+  const questionItems = Array.isArray(part?.questionItems) ? part.questionItems : [];
+  const normalizedItems = questionItems
+    .map((item, index) => ({
+      number: item?.number || index + 1,
+      question: stripLeadingQuestionNumber(item?.prompt),
+      answer: stripLeadingQuestionNumber(item?.transcript || item?.answer || item?.fallbackTranscript)
+    }))
+    .filter((item) => item.question || item.answer);
+
+  if (normalizedItems.length > 0) {
+    return normalizedItems;
+  }
+
+  return transcriptBlocks.map((block) => ({
+    number: block.number,
+    question: '',
+    answer: stripLeadingQuestionNumber(block.text)
+  }));
+};
 
 const renderHighlightedText = (text, details) => {
   const phrases = details
@@ -589,6 +755,7 @@ const SpeakingPartFeedbackSection = ({
       ? []
       : [details[activeDetailIndex]];
   const partNumber = part.partNumber || index + 1;
+  const questionAnswers = buildQuestionAnswers(part);
 
   return (
     <section
@@ -611,18 +778,39 @@ const SpeakingPartFeedbackSection = ({
       <section className="writing-feedback__body">
         <article className="writing-feedback__essay-panel">
           <div className="writing-feedback__essay speaking-feedback__transcript">
-            {part.promptHtml && (
-              <div
-                className="writing-feedback__prompt-card"
-                dangerouslySetInnerHTML={{ __html: part.promptHtml }}
-              />
-            )}
+            {questionAnswers.length > 0 ? (
+              <div className="speaking-feedback__qa-list">
+                {questionAnswers.map((item, itemIndex) => (
+                  <div className="speaking-feedback__qa-item" key={`${part.key}-qa-${item.number}-${itemIndex}`}>
+                    {item.question && (
+                      <p className="speaking-feedback__qa-question">
+                        <strong>{item.number}. {item.question}</strong>
+                      </p>
+                    )}
+                    {item.answer && (
+                      <p className="speaking-feedback__qa-answer">
+                        {renderHighlightedText(item.answer, highlightedDetails)}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {part.promptHtml && (
+                  <div
+                    className="writing-feedback__prompt-card"
+                    dangerouslySetInnerHTML={{ __html: part.promptHtml }}
+                  />
+                )}
 
-            {splitParagraphs(part.transcript).map((paragraph, paragraphIndex) => (
-              <p key={`${part.key}-${paragraphIndex}`}>
-                {renderHighlightedText(paragraph, highlightedDetails)}
-              </p>
-            ))}
+                {splitParagraphs(part.transcript).map((paragraph, paragraphIndex) => (
+                  <p key={`${part.key}-${paragraphIndex}`}>
+                    {renderHighlightedText(paragraph, highlightedDetails)}
+                  </p>
+                ))}
+              </>
+            )}
           </div>
         </article>
 
@@ -760,11 +948,13 @@ const SpeakingFeedbackResult = ({ result }) => {
       </header>
 
       <main className="writing-feedback__main">
+        <h1 className="speaking-feedback__page-title">Kết quả làm bài speaking</h1>
+
         <SpeakingSummaryCard feedback={feedback} parts={displayParts} result={result} />
 
         {displayParts.map((part, index) => (
           <SpeakingPartFeedbackSection
-            activeDetailIndex={activeDetailByPart[part.key] ?? null}
+            activeDetailIndex={activeDetailByPart[part.key] ?? 0}
             feedback={feedback}
             index={index}
             key={part.key}
