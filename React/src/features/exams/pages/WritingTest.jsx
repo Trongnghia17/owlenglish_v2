@@ -61,9 +61,6 @@ const WritingTest = () => {
 
           setSkillData(loadedSkillData);
           setSectionData(loadedSectionData);
-          setTimeRemaining(
-            getWritingTimeLimitSeconds(loadedSkillData || loadedSectionData)
-          );
           allGroups = [normalizedSection];
         } else if (skillId) {
           const response = await getSkillById(skillId, { with_sections: true });
@@ -72,13 +69,12 @@ const WritingTest = () => {
 
           const loadedSkillData = response.data?.data || response.data;
           setSkillData(loadedSkillData);
-          setTimeRemaining(getWritingTimeLimitSeconds(loadedSkillData));
-
           allGroups = (loadedSkillData?.sections || []).map((section, index) =>
             normalizeWritingSection(section, index + 1)
           );
         }
 
+        setTimeRemaining(getWritingTimeLimitSeconds(allGroups));
         setQuestionGroups(allGroups);
         setCurrentPartTab(allGroups[0]?.part || 1);
       } catch (error) {
@@ -131,7 +127,7 @@ const WritingTest = () => {
         return;
       }
 
-      const configuredTimeLimit = getWritingTimeLimitSeconds(skillData || sectionData);
+      const configuredTimeLimit = getWritingTimeLimitSeconds(questionGroups);
       const answeredQuestions = answersArray.filter((answer) =>
         String(answer.answer ?? '').trim() !== ''
       ).length;

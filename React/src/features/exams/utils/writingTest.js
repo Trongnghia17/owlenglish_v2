@@ -61,6 +61,13 @@ const formatContentHtml = (content = '') => {
     .join('');
 };
 
+const formatWritingContentHtml = (content = '') =>
+  formatContentHtml(content).replace(
+    /\{\{\s*([\s\S]*?)\s*\}\}/g,
+    (_, highlightedText) =>
+      `<span class="writing-test__highlighted-content">${highlightedText.trim()}</span>`
+  );
+
 const htmlToTextLines = (content = '') =>
   String(content || '')
     .replace(/<br\s*\/?>/gi, '\n')
@@ -147,12 +154,8 @@ const normalizeTaskTwoPrompt = (promptSource, taskConfig) => {
   };
 };
 
-const getTimeInstructionHtml = (section, primaryGroup, taskConfig) => {
-  const candidate = section?.content || primaryGroup.instructions || '';
-  const timeLine = htmlToTextLines(candidate).find(isTimeInstructionLine);
-
-  return formatContentHtml(timeLine || candidate || taskConfig.timeInstruction);
-};
+const getTimeInstructionHtml = (taskConfig) =>
+  formatContentHtml(taskConfig.timeInstruction);
 
 const getQuestionPromptContents = (question = {}) => [
   question.content,
@@ -184,12 +187,16 @@ const selectPromptSource = (section, primaryGroup, questions, taskNumber) => {
   return candidates[0] || '';
 };
 
-export const getWritingTimeLimitSeconds = (data) => {
-  const minutes = Number(data?.time_limit ?? data?.duration);
+export const getWritingTimeLimitSeconds = (groups = []) => {
+  const writingGroups = Array.isArray(groups) ? groups : [];
+  const hasTaskOne = writingGroups.some((group) => group.taskNumber === 1);
+  const hasTaskTwo = writingGroups.some((group) => group.taskNumber === 2);
 
-  return Number.isFinite(minutes) && minutes > 0
-    ? minutes * 60
-    : DEFAULT_WRITING_TIME_LIMIT_SECONDS;
+  if (hasTaskOne && hasTaskTwo) return 60 * 60;
+  if (hasTaskOne) return 20 * 60;
+  if (hasTaskTwo) return 40 * 60;
+
+  return DEFAULT_WRITING_TIME_LIMIT_SECONDS;
 };
 
 export const normalizeWritingSection = (section, partNumber = 1) => {
@@ -213,7 +220,8 @@ export const normalizeWritingSection = (section, partNumber = 1) => {
     title: section.title || taskConfig.taskLabel,
     taskNumber,
     taskLabel: taskConfig.taskLabel,
-    timeInstructionHtml: getTimeInstructionHtml(section, primaryGroup, taskConfig),
+    timeInstructionHtml: getTimeInstructionHtml(taskConfig),
+    contentHtml: formatWritingContentHtml(section?.content || primaryGroup.content || ''),
     promptHtml: taskNumber === 1 ? formatContentHtml(promptSource) : '',
     topicHtml: taskTwoPrompt?.topicHtml || '',
     promptIntro: taskTwoPrompt?.promptIntro || '',

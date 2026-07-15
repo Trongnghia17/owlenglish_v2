@@ -53,11 +53,15 @@ const QuillEditor = {
             formData.append('image', file);
 
             try {
-                const response = await fetch('/admin/upload-image', {
+                const uploadUrl = document.querySelector('meta[name="ckeditor-upload-url"]')?.content
+                    || '/admin/upload-image';
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const response = await fetch(uploadUrl, {
                     method: 'POST',
                     body: formData,
                     headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
                     }
                 });
 

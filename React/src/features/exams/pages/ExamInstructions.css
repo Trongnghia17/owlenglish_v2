@@ -194,7 +194,7 @@
 .exam-instructions-page__start-button {
   transition: background-color 0.2s;
   border-radius: 30px;
-  background: #045CCE;
+  background: #6920E0;
   display: flex;
   width: 180px;
   height: 55px;
@@ -211,7 +211,7 @@
 }
 
 .exam-instructions-page__start-button:hover {
-  background: #1D4ED8;
+  background: #6920E0;
 }
 
 .exam-instructions-page__start-button svg {
@@ -232,7 +232,7 @@
 }
 
 .exam-instructions-page__back-button {
-  background: #2563EB;
+  background: #6920E0;
   color: white;
   border: none;
   border-radius: 8px;
@@ -244,7 +244,7 @@
 }
 
 .exam-instructions-page__back-button:hover {
-  background: #1D4ED8;
+  background: #6920E0;
 }
 
 /* Responsive */

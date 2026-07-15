@@ -68,7 +68,7 @@
   width: 100%;
   border: none;
   border-radius: 30px;
-  background: #045CCE;
+  background: #6920E0;
   color: #fff;
   cursor: pointer;
   font-weight: 600;
@@ -120,7 +120,7 @@
   padding: 17px 35px;
   cursor: pointer;
   border-radius: 30px;
-  background-color: #045CCE;
+  background-color: #6920E0;
   color: #fff;
 }
 
@@ -190,11 +190,11 @@
 
 .save-password-text {
   font-size: 13px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .login-forgot a {
-  color: #045CCE;
+  color: #6920E0;
   font-weight: 600;
   font-size: 13px;
 }
@@ -209,7 +209,7 @@
 }
 
 .login-register-link {
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .login-social {
@@ -276,7 +276,7 @@
 }
 
 .otp-submit {
-  background: #045CCE;
+  background: #6920E0;
   color: #fff;
   cursor: pointer;
   padding: 10px 30px;

@@ -288,6 +288,8 @@ class TestResultController extends Controller
             $this->attachSpeakingPrompts($result);
         }
 
+        $this->attachNoteCompletionCorrectAnswers($result);
+
         return response()->json([
             'success' => true,
             'data' => $result,
@@ -394,6 +396,42 @@ class TestResultController extends Controller
         return trim((string) ($question->content ?: $question->hint ?: $question->feedback ?: ''));
     }
 
+    private function attachNoteCompletionCorrectAnswers(TestResult $result): void
+    {
+        $answers = is_array($result->answers) ? $result->answers : [];
+        $questionIds = collect($answers)
+            ->pluck('question_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($questionIds->isEmpty()) {
+            return;
+        }
+
+        $questions = ExamQuestion::query()
+            ->with('questionGroup')
+            ->whereIn('id', $questionIds)
+            ->get()
+            ->keyBy('id');
+
+        $result->answers = collect($answers)
+            ->map(function ($answer) use ($questions) {
+                if (!is_array($answer)) {
+                    return $answer;
+                }
+
+                $question = $questions->get($answer['question_id'] ?? null);
+
+                if ($question && $this->isNoteCompletionQuestion($question)) {
+                    $answer['correct_answer'] = $this->getCorrectAnswerText($question);
+                }
+
+                return $answer;
+            })
+            ->all();
+    }
+
     /**
      * Get user's exam history
      */
@@ -485,6 +523,19 @@ class TestResultController extends Controller
             return false;
         }
 
+        // Each sentence/note completion record is one question. Multiple
+        // answer rows are accepted alternatives (for example "ten" and "10").
+        if ($this->isSentenceCompletionQuestion($question) || $this->isNoteCompletionQuestion($question)) {
+            $acceptedAnswers = $this->getAcceptedTextAnswers(
+                $metadata['answers'],
+                $fallbackCorrectAnswer
+            );
+
+            return $acceptedAnswers->contains(
+                fn ($acceptedAnswer) => strcasecmp($acceptedAnswer, $userAnswer) === 0
+            );
+        }
+
         // Find correct answer(s)
         if ($answerIndex !== null && isset($metadata['answers'][$answerIndex])) {
             $correctAnswer = trim(strip_tags((string) ($metadata['answers'][$answerIndex]['content'] ?? '')));
@@ -548,6 +599,17 @@ class TestResultController extends Controller
             return $flowCorrectAnswers[0] ?? '';
         }
 
+        if ($this->isSentenceCompletionQuestion($question) || $this->isNoteCompletionQuestion($question)) {
+            $acceptedAnswers = $this->getAcceptedTextAnswers(
+                $metadata['answers'],
+                $fallbackCorrectAnswer
+            );
+
+            return $acceptedAnswers
+                ->unique(fn ($answer) => strtolower($answer))
+                ->implode(' / ');
+        }
+
         if ($this->isMultipleChoiceQuestion($question)) {
             $correctLetters = $this->getMultipleChoiceCorrectLetters($metadata['answers']);
 
@@ -608,6 +670,45 @@ class TestResultController extends Controller
             'matching_features',
             'matching_sentence_endings',
         ], true);
+    }
+
+    private function isSentenceCompletionQuestion(ExamQuestion $question): bool
+    {
+        $metadata = is_string($question->metadata)
+            ? json_decode($question->metadata, true)
+            : $question->metadata;
+
+        return ($question->questionGroup?->question_type === 'sentence_completion') ||
+            (($metadata['question_type'] ?? null) === 'sentence_completion');
+    }
+
+    private function isNoteCompletionQuestion(ExamQuestion $question): bool
+    {
+        $metadata = is_string($question->metadata)
+            ? json_decode($question->metadata, true)
+            : $question->metadata;
+
+        return ($question->questionGroup?->question_type === 'note_completion') ||
+            (($metadata['question_type'] ?? null) === 'note_completion');
+    }
+
+    private function getAcceptedTextAnswers(array $answers, string $fallbackCorrectAnswer = '')
+    {
+        $markedCorrectAnswers = collect($answers)
+            ->filter(fn ($answer) => ($answer['is_correct'] ?? 0) == 1 || ($answer['is_correct'] ?? false) === true);
+
+        $acceptedAnswers = ($markedCorrectAnswers->isNotEmpty() ? $markedCorrectAnswers : collect($answers))
+            ->map(fn ($answer) => trim(strip_tags((string) ($answer['content'] ?? ''))))
+            ->filter()
+            ->values();
+
+        if ($fallbackCorrectAnswer !== '') {
+            $acceptedAnswers->push($fallbackCorrectAnswer);
+        }
+
+        return $acceptedAnswers
+            ->unique(fn ($answer) => strtolower($answer))
+            ->values();
     }
 
     private function checkMatchingChoiceAnswer(array $answers, $userAnswer, string $fallbackCorrectAnswer = ''): bool

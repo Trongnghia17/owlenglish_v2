@@ -24,8 +24,7 @@ const TWO_COLUMN_QUESTION_TYPES = new Set([
 
 const MULTI_SLOT_TEXT_QUESTION_TYPES = new Set([
   'short_answer_questions',
-  'summary_completion',
-  'sentence_completion'
+  'summary_completion'
 ]);
 
 export const isNoteCompletionGroup = (group) =>
@@ -346,6 +345,7 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
         number: questionNumber++,
         content: question.content,
         correctAnswer: answerSlot?.content ?? question.answer_content,
+        questionType,
         imageUrl: toStorageUrl(question.image_url || question.image || question.media?.image),
         metadata: question.metadata
       }));

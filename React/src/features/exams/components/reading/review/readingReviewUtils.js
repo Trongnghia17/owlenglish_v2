@@ -74,8 +74,26 @@ export const getReviewAnswerData = (userAnswers, question) => {
   return userAnswers[normalizedKey] || userAnswers[sourceKey] || userAnswers[String(question?.sourceQuestionId ?? '')] || {};
 };
 
-export const getReviewCorrectAnswer = (answerData, question) =>
-  stripHtmlToText(answerData.correctAnswer || question?.correctAnswer || '');
+export const getReviewCorrectAnswer = (answerData, question) => {
+  if ((question?.questionType || '').toLowerCase() === 'note_completion') {
+    const metadata = parseMetadata(question?.metadata);
+    const answers = Array.isArray(metadata?.answers) ? metadata.answers : [];
+    const markedCorrectAnswers = answers.filter(
+      (answer) => answer?.is_correct === '1' || answer?.is_correct === 1 || answer?.is_correct === true
+    );
+    const acceptedAnswers = (markedCorrectAnswers.length > 0 ? markedCorrectAnswers : answers)
+      .map((answer) => stripHtmlToText(answer?.content || ''))
+      .filter((answer, index, list) => answer && list.findIndex(
+        (candidate) => candidate.toLowerCase() === answer.toLowerCase()
+      ) === index);
+
+    if (acceptedAnswers.length > 1) {
+      return acceptedAnswers.join(' / ');
+    }
+  }
+
+  return stripHtmlToText(answerData.correctAnswer || question?.correctAnswer || '');
+};
 
 export const getQuestionExplanation = (question) => {
   const metadata = parseMetadata(question?.metadata);

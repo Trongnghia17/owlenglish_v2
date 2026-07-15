@@ -28,8 +28,8 @@
   border-bottom:2px solid transparent;
 }
 .topbar__link--active{
-  color:#045CCE;
-  border-bottom:2px solid var(--Main-color-Primary-4, #045CCE);
+  color:#6920E0;
+  border-bottom:2px solid var(--Main-color-Primary-4, #6920E0);
 }
 
 .topbar__right{ display:flex; align-items:center; gap:12px; }
@@ -38,7 +38,7 @@
   height:44px;
   width:130px;
   border-radius:30px;
-  background:#045CCE;
+  background:#6920E0;
   color:#fff;
   cursor:pointer;
   font-weight:600;

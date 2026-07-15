@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class ImageUploadController extends Controller
@@ -33,7 +32,9 @@ class ImageUploadController extends Controller
 
         $image = $request->file($field);
         $path = $image->store('uploads/editor', 'public');
-        $url = Storage::url($path);
+        // Return an absolute URL so editor uploads also work when the app is
+        // served from a subdirectory instead of the web-server document root.
+        $url = asset('storage/' . $path);
 
         return response()->json([
             'success' => true,

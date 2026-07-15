@@ -536,7 +536,9 @@ class SkillController extends Controller
 
             // Store answers in metadata if provided
             if (isset($questionData['answers']) && is_array($questionData['answers'])) {
-                $metadata['answers'] = $questionData['answers'];
+                // Numeric gaps can appear after an answer is deleted. Reindexing is
+                // required so JSON encodes this value as an array, not an object.
+                $metadata['answers'] = array_values($questionData['answers']);
             }
 
             // Build question payload conservatively to avoid overwriting with empty values when keys are missing

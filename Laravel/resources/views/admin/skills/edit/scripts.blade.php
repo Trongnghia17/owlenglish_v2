@@ -324,7 +324,13 @@
                 // Add single answer
                 function addAnswer(btn, sectionIdx, groupIdx, questionIdx) {
                     const answersList = btn.closest('.answers-list-section').querySelector('.answers-list');
-                    const answerIndex = answersList.querySelectorAll('.answer-item').length;
+                    const usedAnswerIndexes = Array.from(answersList.querySelectorAll('[name]'))
+                        .map(element => element.name.match(/\[answers\]\[(\d+)\]/)?.[1])
+                        .filter(index => index !== undefined)
+                        .map(Number);
+                    const answerIndex = usedAnswerIndexes.length > 0
+                        ? Math.max(...usedAnswerIndexes) + 1
+                        : 0;
 
                     // Detect question type to decide between dropdown or rich text for answer content
                     const questionItem = btn.closest('.question-item');

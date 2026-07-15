@@ -141,8 +141,24 @@ export const getQuestionLocateText = (question) => {
     '';
 };
 
-export const getReviewCorrectAnswer = (answerData, question) =>
-  stripHtmlToText(answerData.correctAnswer || question?.correctAnswer || '');
+export const getReviewCorrectAnswer = (answerData, question) => {
+  if ((question?.questionType || '').toLowerCase() === 'note_completion') {
+    const metadata = parseMetadata(question?.metadata);
+    const answers = Array.isArray(metadata?.answers) ? metadata.answers : [];
+    const markedCorrectAnswers = answers.filter(isCorrectAnswerOption);
+    const acceptedAnswers = (markedCorrectAnswers.length > 0 ? markedCorrectAnswers : answers)
+      .map((answer) => stripHtmlToText(answer?.content || ''))
+      .filter((answer, index, list) => answer && list.findIndex(
+        (candidate) => candidate.toLowerCase() === answer.toLowerCase()
+      ) === index);
+
+    if (acceptedAnswers.length > 1) {
+      return acceptedAnswers.join(' / ');
+    }
+  }
+
+  return stripHtmlToText(answerData.correctAnswer || question?.correctAnswer || '');
+};
 
 const getQuestionAnchorHtml = ({ question, fallbackText, answerText }) => {
   if (!question) return escapeHtml(fallbackText);
