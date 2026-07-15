@@ -193,23 +193,38 @@ class SpeakingSubmissionController extends Controller
         }
 
         try {
-            $transcripts = collect($audioFiles)
+            $audioTranscripts = collect($audioFiles)
                 ->map(function (array $audioFile, int $index) use ($audioFiles) {
                     $text = $this->transcribeAudioFile($audioFile);
                     $label = $audioFile['label'] ?? 'Audio ' . ($index + 1);
 
-                    return count($audioFiles) > 1
-                        ? trim($label . ":\n" . $text)
-                        : $text;
+                    return [
+                        ...$audioFile,
+                        'text' => $text,
+                        'display_text' => count($audioFiles) > 1
+                            ? trim($label . ":\n" . $text)
+                            : $text,
+                    ];
                 })
-                ->filter()
+                ->filter(fn ($item) => trim((string) ($item['text'] ?? '')) !== '')
                 ->values()
                 ->all();
 
+            $text = collect($audioTranscripts)->pluck('display_text')->implode("\n\n");
+            $this->savePartTranscriptToAnswers($speakingSubmission, $validated['part_key'], $text, $audioTranscripts);
+            $this->savePartTranscriptToFeedback($speakingSubmission, $validated['part_key'], $text);
+
             return response()->json([
                 'success' => true,
-                'text' => implode("\n\n", $transcripts),
+                'text' => $text,
                 'audio_count' => count($audioFiles),
+                'question_transcripts' => collect($audioTranscripts)
+                    ->map(fn ($item) => [
+                        'question_number' => $item['question_number'] ?? null,
+                        'text' => $item['text'] ?? '',
+                    ])
+                    ->values()
+                    ->all(),
             ]);
         } catch (\Throwable $exception) {
             report($exception);
@@ -262,6 +277,7 @@ class SpeakingSubmissionController extends Controller
                 'prompt' => $part['prompt'] ?? '',
                 'answer' => $part['answer'] ?? '',
                 'transcript' => $part['transcript'] ?? '',
+                'question_items' => $part['question_items'] ?? [],
                 'answer_sections' => $part['answer_sections'] ?? [],
                 'audio_items' => [],
                 'answered_count' => 0,
@@ -278,6 +294,7 @@ class SpeakingSubmissionController extends Controller
                 'prompt' => '',
                 'answer' => '',
                 'transcript' => '',
+                'question_items' => [],
                 'answer_sections' => [],
                 'audio_items' => [],
                 'answered_count' => 0,
@@ -289,12 +306,18 @@ class SpeakingSubmissionController extends Controller
             ->map(function ($entry, $index) use ($savedParts) {
                 $saved = $savedParts->get($entry['key']) ?? [];
                 $scores = $this->normalizeCriterionScores($saved['scores'] ?? []);
+                $savedTranscript = trim((string) ($saved['transcript'] ?? ''));
+                $transcript = $savedTranscript !== '' ? $saved['transcript'] : ($entry['transcript'] ?? '');
 
                 return [
                     ...$entry,
                     'prompt' => $saved['prompt'] ?? ($entry['prompt'] ?? ''),
                     'part_number' => $entry['part_number'] ?: $index + 1,
-                    'transcript' => $saved['transcript'] ?? ($entry['transcript'] ?? ''),
+                    'transcript' => $transcript,
+                    'question_items' => $this->applyTranscriptFallbackToQuestionItems(
+                        $entry['question_items'] ?? [],
+                        (string) $transcript
+                    ),
                     'scores' => $scores,
                     'raw_part_score' => $saved['raw_part_score'] ?? $this->calculatePartRawScore($scores),
                     'rounded_part_score' => $saved['rounded_part_score'] ?? null,
@@ -333,7 +356,9 @@ class SpeakingSubmissionController extends Controller
                     'answer_lines' => [],
                     'answer_sections' => [],
                     'audio_items' => [],
+                    'question_items' => [],
                     'answered_count' => 0,
+                    'transcript' => '',
                 ];
             }
 
@@ -348,6 +373,21 @@ class SpeakingSubmissionController extends Controller
             if ($answerText !== '') {
                 $entry['answer_lines'][] = trim(($questionNumber ? "{$questionNumber}. " : '') . $answerText);
             }
+
+            $partTranscript = trim((string) ($answer['part_transcript'] ?? $answer['transcript'] ?? ''));
+            $questionTranscript = trim((string) ($answer['question_transcript'] ?? ''));
+
+            if ($partTranscript !== '') {
+                $entry['transcript'] = $partTranscript;
+            }
+
+            $entry['question_items'][] = [
+                'number' => $questionNumber ?: count($entry['question_items']) + 1,
+                'question_id' => $questionId,
+                'prompt' => $prompt,
+                'answer' => $answerText,
+                'transcript' => $questionTranscript,
+            ];
 
             $entry['answer_sections'] = array_merge(
                 $entry['answer_sections'],
@@ -373,7 +413,15 @@ class SpeakingSubmissionController extends Controller
         return $entries->map(function ($entry) {
             $entry['prompt'] = implode("\n\n", array_unique($entry['prompt_lines']));
             $entry['answer'] = implode("\n\n", $entry['answer_lines']);
-            $entry['transcript'] = '';
+            $entry['transcript'] = $entry['transcript'] ?? '';
+            $entry['question_items'] = collect($entry['question_items'] ?? [])
+                ->unique(fn ($item) => implode('|', [
+                    $item['number'] ?? '',
+                    $item['question_id'] ?? '',
+                    $item['prompt'] ?? '',
+                ]))
+                ->values()
+                ->all();
             $entry['answer_sections'] = collect($entry['answer_sections'])
                 ->unique(fn ($section) => implode('|', [
                     $section['key'] ?? '',
@@ -517,6 +565,116 @@ class SpeakingSubmissionController extends Controller
         return collect($this->buildCriteriaFeedback($criteria))
             ->mapWithKeys(fn ($item) => [$item['key'] => $item])
             ->all();
+    }
+
+    private function applyTranscriptFallbackToQuestionItems(array $questionItems, string $partTranscript): array
+    {
+        $questionTranscripts = $this->extractQuestionTranscriptsFromPartTranscript($partTranscript);
+
+        return collect($questionItems)
+            ->map(function ($item) use ($questionTranscripts) {
+                $number = (int) ($item['number'] ?? 0);
+
+                if (trim((string) ($item['transcript'] ?? '')) === '' && isset($questionTranscripts[$number])) {
+                    $item['transcript'] = $questionTranscripts[$number];
+                }
+
+                return $item;
+            })
+            ->all();
+    }
+
+    private function extractQuestionTranscriptsFromPartTranscript(string $partTranscript): array
+    {
+        $partTranscript = trim($partTranscript);
+
+        if ($partTranscript === '') {
+            return [];
+        }
+
+        preg_match_all(
+            '/(?:^|\n{2,})Question\s+(\d+):\s*\n?([\s\S]*?)(?=\n{2,}Question\s+\d+:|$)/i',
+            $partTranscript,
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        return collect($matches)
+            ->mapWithKeys(fn ($match) => [(int) $match[1] => trim((string) $match[2])])
+            ->filter()
+            ->all();
+    }
+
+    private function savePartTranscriptToAnswers(
+        TestResult $submission,
+        string $partKey,
+        string $transcript,
+        array $audioTranscripts = []
+    ): void
+    {
+        $answers = is_array($submission->answers) ? $submission->answers : [];
+
+        if (empty($answers)) {
+            return;
+        }
+
+        $transcriptsByPath = collect($audioTranscripts)
+            ->filter(fn ($item) => !empty($item['path']))
+            ->keyBy('path');
+
+        $answers = collect($answers)
+            ->map(function ($answer) use ($partKey, $transcript, $transcriptsByPath) {
+                if (!is_array($answer)) {
+                    return $answer;
+                }
+
+                if ($this->answerPartKey($answer) === $partKey) {
+                    $answer['part_transcript'] = $transcript;
+
+                    $audioPath = (string) ($answer['audio_path'] ?? '');
+                    $audioTranscript = $transcriptsByPath->get($audioPath);
+
+                    if ($audioTranscript) {
+                        $answer['question_transcript'] = trim((string) ($audioTranscript['text'] ?? ''));
+                    }
+                }
+
+                return $answer;
+            })
+            ->all();
+
+        $submission->update(['answers' => $answers]);
+        $submission->refresh();
+    }
+
+    private function savePartTranscriptToFeedback(TestResult $submission, string $partKey, string $transcript): void
+    {
+        $feedback = $submission->speaking_feedback;
+
+        if (!is_array($feedback) || !isset($feedback['parts']) || !is_array($feedback['parts'])) {
+            return;
+        }
+
+        $matched = false;
+        $feedback['parts'] = collect($feedback['parts'])
+            ->map(function ($part) use ($partKey, $transcript, &$matched) {
+                if (!is_array($part) || ($part['key'] ?? null) !== $partKey) {
+                    return $part;
+                }
+
+                $part['transcript'] = $transcript;
+                $matched = true;
+
+                return $part;
+            })
+            ->all();
+
+        if (!$matched) {
+            return;
+        }
+
+        $submission->update(['speaking_feedback' => $feedback]);
+        $submission->refresh();
     }
 
     private function buildDetailsFeedback(array $details): array
@@ -669,6 +827,19 @@ class SpeakingSubmissionController extends Controller
         return 'Speaking Task ' . $partNumber;
     }
 
+    private function answerPartKey(array $answer, int $fallbackPart = 1): string
+    {
+        $sectionId = $answer['section_id'] ?? null;
+
+        if ($sectionId) {
+            return "section:{$sectionId}";
+        }
+
+        $partNumber = $this->inferPartNumber($answer['part'] ?? '', $fallbackPart);
+
+        return "part:{$partNumber}";
+    }
+
     private function findPartAudioFiles(array $answers, string $partKey): array
     {
         $audioFiles = [];
@@ -678,9 +849,7 @@ class SpeakingSubmissionController extends Controller
                 continue;
             }
 
-            $sectionId = $answer['section_id'] ?? null;
-            $partNumber = $this->inferPartNumber($answer['part'] ?? '', count($audioFiles) + 1);
-            $answerPartKey = $sectionId ? "section:{$sectionId}" : "part:{$partNumber}";
+            $answerPartKey = $this->answerPartKey($answer, count($audioFiles) + 1);
 
             if ($answerPartKey !== $partKey || empty($answer['audio_path'])) {
                 continue;
@@ -691,6 +860,8 @@ class SpeakingSubmissionController extends Controller
             $audioFiles[] = [
                 'path' => $answer['audio_path'],
                 'name' => $answer['audio_original_name'] ?? basename((string) $answer['audio_path']),
+                'question_id' => $answer['question_id'] ?? null,
+                'question_number' => $questionNumber,
                 'label' => 'Question ' . ($questionNumber ?: count($audioFiles) + 1),
             ];
         }

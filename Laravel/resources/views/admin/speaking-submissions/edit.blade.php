@@ -104,6 +104,9 @@
                             ->values();
                         $partScore = $part['rounded_part_score'] ?? ($part['scores']['rounded_part_score'] ?? null);
                         $partRawScore = $part['raw_part_score'] ?? ($part['scores']['raw_part_score'] ?? null);
+                        $questionItems = collect($part['question_items'] ?? [])
+                            ->filter(fn ($item) => !empty($item['prompt']) || !empty($item['transcript']) || !empty($item['answer']))
+                            ->values();
                     @endphp
                     <div class="tab-pane fade {{ $loop->first ? 'show active' : '' }}"
                         id="part-panel-{{ $partIndex }}"
@@ -118,30 +121,64 @@
                                             <h2>Bài nói của học sinh</h2>
                                             <p>Nộp lúc {{ $submission->created_at?->format('d/m/Y H:i') }}</p>
                                         </div>
-                                        <span>{{ $part['answered_count'] ?? 0 }} audio</span>
+                                        <div class="speaking-admin-panel-actions">
+                                            <span>{{ $part['answered_count'] ?? 0 }} audio</span>
+                                            @if(!empty($part['audio_items']))
+                                                <button type="button"
+                                                    class="btn btn-sm btn-outline-primary speaking-transcribe-button"
+                                                    data-transcribe-audio
+                                                    data-part-key="{{ $part['key'] ?? 'part:' . ($partIndex + 1) }}">
+                                                    <i class="bi bi-magic me-1"></i>Tạo transcript từ audio
+                                                </button>
+                                            @endif
+                                        </div>
                                     </div>
                                     <div class="speaking-preview-content">
                                         <div class="speaking-essay-meta">
                                             <span>Đề bài</span>
                                             <span>Part {{ $partNumber }}</span>
                                         </div>
-                                        @if(!empty($part['prompt']))
+                                        @if($questionItems->isNotEmpty())
+                                            <div class="speaking-question-answer-list" data-question-answer-list>
+                                                @foreach($questionItems as $questionItem)
+                                                    @php
+                                                        $questionTranscript = trim((string) ($questionItem['transcript'] ?? ''));
+                                                        $questionNumber = $questionItem['number'] ?? $loop->iteration;
+                                                    @endphp
+                                                    <div class="speaking-question-answer-card"
+                                                        data-question-transcript-card
+                                                        data-question-number="{{ $questionNumber }}">
+                                                        <div class="speaking-question-number">{{ $questionNumber }}.</div>
+                                                        <div class="speaking-question-content">
+                                                            @if(!empty($questionItem['prompt']))
+                                                                <div class="speaking-question-prompt">{!! $questionItem['prompt'] !!}</div>
+                                                            @endif
+                                                            <div class="speaking-question-transcript {{ $questionTranscript === '' ? 'is-empty' : '' }}"
+                                                                data-question-transcript
+                                                                data-empty-text="Chưa có transcript.">
+                                                                {!! nl2br(e($questionTranscript !== '' ? '"' . $questionTranscript . '"' : 'Chưa có transcript.')) !!}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @elseif(!empty($part['prompt']))
                                             <div class="speaking-prompt-preview">
                                                 {!! $part['prompt'] !!}
                                             </div>
+
+                                            <div class="speaking-essay-label">Trạng thái câu trả lời</div>
+                                            <div class="speaking-essay-preview">
+                                                {!! nl2br(e($part['answer'] ?? 'Học sinh chưa có audio.')) !!}
+                                            </div>
+
+                                            <div class="speaking-essay-label">Transcript bài nói</div>
+                                            <div class="speaking-essay-preview speaking-student-transcript-preview {{ trim((string) ($part['transcript'] ?? '')) === '' ? 'is-empty' : '' }}"
+                                                data-student-transcript-preview
+                                                data-empty-text="Chưa có transcript.">
+                                                {!! nl2br(e(trim((string) ($part['transcript'] ?? '')) !== '' ? $part['transcript'] : 'Chưa có transcript.')) !!}
+                                            </div>
                                         @endif
-
-                                        <div class="speaking-essay-label">Trạng thái câu trả lời</div>
-                                        <div class="speaking-essay-preview">
-                                            {!! nl2br(e($part['answer'] ?? 'Học sinh chưa có audio.')) !!}
-                                        </div>
-
-                                        <div class="speaking-essay-label">Transcript bài nói</div>
-                                        <div class="speaking-essay-preview speaking-student-transcript-preview {{ trim((string) ($part['transcript'] ?? '')) === '' ? 'is-empty' : '' }}"
-                                            data-student-transcript-preview
-                                            data-empty-text="Chưa có transcript.">
-                                            {!! nl2br(e(trim((string) ($part['transcript'] ?? '')) !== '' ? $part['transcript'] : 'Chưa có transcript.')) !!}
-                                        </div>
 
                                         @if(!empty($part['audio_items']))
                                             <div class="speaking-essay-label">Audio đã nộp</div>
@@ -192,6 +229,8 @@
                                     <input type="hidden" name="parts[{{ $partIndex }}][question_id]" value="{{ $part['question_id'] ?? '' }}">
                                     <textarea name="parts[{{ $partIndex }}][prompt]" class="d-none">{{ $part['prompt'] ?? '' }}</textarea>
                                     <textarea name="parts[{{ $partIndex }}][answer]" class="d-none">{{ $part['answer'] ?? '' }}</textarea>
+                                    <textarea name="parts[{{ $partIndex }}][transcript]" class="d-none">{{ $part['transcript'] ?? '' }}</textarea>
+                                    <textarea name="parts[{{ $partIndex }}][teacher_note]" class="d-none">{{ $part['teacher_note'] ?? '' }}</textarea>
 
                                     <div class="speaking-task-score-grid">
                                         <div class="speaking-task-score-total">
@@ -220,7 +259,7 @@
                                         <div class="speaking-grade-section-header speaking-grade-section-header--collapsible">
                                             <div>
                                                 <span>1. Overall</span>
-                                                <small>Transcript, nhận xét tổng quan và 4 tiêu chí IELTS Speaking</small>
+                                                <small>Nhận xét theo 4 tiêu chí IELTS Speaking</small>
                                             </div>
                                             <button type="button" class="speaking-section-toggle toggle-grade-section"
                                                 aria-expanded="true" aria-label="Thu gọn phần Overall"
@@ -230,29 +269,6 @@
                                         </div>
 
                                         <div class="speaking-grade-section-body">
-                                            <div class="speaking-transcript-editor">
-                                                <div class="speaking-transcript-heading">
-                                                    <label class="form-label fw-semibold mb-0">Transcript của {{ $partTitle }}</label>
-                                                    @if(!empty($part['audio_items']))
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-outline-primary speaking-transcribe-button"
-                                                            data-transcribe-audio
-                                                            data-part-key="{{ $part['key'] ?? 'part:' . ($partIndex + 1) }}">
-                                                            <i class="bi bi-magic me-1"></i>Tạo transcript từ audio
-                                                        </button>
-                                                    @endif
-                                                </div>
-                                                <textarea name="parts[{{ $partIndex }}][transcript]" class="form-control" rows="8"
-                                                    placeholder="Nhập transcript bài nói để học sinh xem highlight lỗi">{{ $part['transcript'] ?? '' }}</textarea>
-                                                <div class="speaking-transcribe-status" aria-live="polite"></div>
-                                            </div>
-
-                                            <div class="speaking-task-note-editor">
-                                                <label class="form-label fw-semibold">Nhận xét riêng cho {{ $partTitle }}</label>
-                                                <textarea name="parts[{{ $partIndex }}][teacher_note]" class="form-control" rows="3"
-                                                    placeholder="Nhận xét tổng quan riêng cho part này">{{ $part['teacher_note'] ?? '' }}</textarea>
-                                            </div>
-
                                             <div class="speaking-criteria-list">
                                                 @foreach($criteriaTitles as $criterionKey => $criterionTitle)
                                                     @php $criterion = $part['criteria'][$criterionKey] ?? []; @endphp
@@ -473,6 +489,13 @@
                 background: #f8fafc;
             }
 
+            .speaking-admin-panel-actions {
+                display: flex;
+                flex: 0 0 auto;
+                align-items: center;
+                gap: 8px;
+            }
+
             .speaking-admin-panel-header h2 {
                 margin: 0 0 4px;
                 color: #0f172a;
@@ -536,6 +559,49 @@
                 color: #0a0a0a;
                 font-weight: 700;
                 white-space: pre-wrap;
+            }
+
+            .speaking-question-answer-list {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+
+            .speaking-question-answer-card {
+                display: grid;
+                grid-template-columns: 28px minmax(0, 1fr);
+                gap: 8px;
+                padding: 12px 14px;
+                border: 1px solid #dbeafe;
+                border-radius: 10px;
+                background: #ffffff;
+            }
+
+            .speaking-question-number,
+            .speaking-question-prompt {
+                color: #0f172a;
+                font-size: 14px;
+                font-weight: 800;
+                line-height: 1.6;
+            }
+
+            .speaking-question-transcript {
+                margin-top: 8px;
+                padding: 10px 12px;
+                border-left: 3px solid #60a5fa;
+                border-radius: 8px;
+                background: #eff6ff;
+                color: #1f2937;
+                font-size: 14px;
+                font-style: italic;
+                font-weight: 600;
+                line-height: 1.7;
+                white-space: pre-wrap;
+            }
+
+            .speaking-question-transcript.is-empty {
+                color: #64748b;
+                font-weight: 500;
             }
 
             .speaking-student-transcript-preview {
@@ -783,37 +849,8 @@
                 display: none;
             }
 
-            .speaking-transcript-editor,
-            .speaking-task-note-editor {
-                margin-bottom: 14px;
-            }
-
-            .speaking-transcript-heading {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 12px;
-                margin-bottom: 8px;
-            }
-
             .speaking-transcribe-button {
                 flex: 0 0 auto;
-            }
-
-            .speaking-transcribe-status {
-                min-height: 20px;
-                margin-top: 6px;
-                color: #4b5563;
-                font-size: 13px;
-                font-weight: 600;
-            }
-
-            .speaking-transcribe-status.is-success {
-                color: #047857;
-            }
-
-            .speaking-transcribe-status.is-error {
-                color: #dc2626;
             }
 
             .speaking-criteria-list,
@@ -898,10 +935,15 @@
 
                 .speaking-grade-section-header--detail,
                 .speaking-task-card-header,
-                .speaking-transcript-heading,
                 .speaking-admin-panel-header {
                     align-items: flex-start;
                     flex-direction: column;
+                }
+
+                .speaking-admin-panel-actions {
+                    align-items: stretch;
+                    flex-direction: column;
+                    width: 100%;
                 }
 
                 .speaking-transcribe-button {
@@ -988,16 +1030,67 @@
                 });
                 calculateOverallScore();
 
-                const setTranscribeStatus = (partCard, message, type = '') => {
-                    const status = partCard?.querySelector('.speaking-transcribe-status');
-                    if (!status) return;
+                const formatQuestionTranscript = (text) => text ? `"${text}"` : 'Chưa có transcript.';
 
-                    status.textContent = message;
-                    status.classList.toggle('is-success', type === 'success');
-                    status.classList.toggle('is-error', type === 'error');
+                const setQuestionTranscript = (card, text) => {
+                    const transcript = card?.querySelector('[data-question-transcript]');
+                    if (!transcript) return;
+
+                    const value = String(text || '').trim();
+                    transcript.textContent = formatQuestionTranscript(value);
+                    transcript.classList.toggle('is-empty', value === '');
+                };
+
+                const parseQuestionTranscripts = (text) => {
+                    const matches = Array.from(String(text || '').matchAll(
+                        /(?:^|\n{2,})Question\s+(\d+):\s*\n?([\s\S]*?)(?=\n{2,}Question\s+\d+:|$)/gi
+                    ));
+
+                    return matches.reduce((items, match) => {
+                        items[Number.parseInt(match[1], 10)] = match[2].trim();
+                        return items;
+                    }, {});
+                };
+
+                const updateQuestionTranscriptPreviews = (partCard, transcriptText, questionTranscripts = null) => {
+                    const tabPane = partCard?.closest('.tab-pane');
+                    const cards = Array.from(tabPane?.querySelectorAll('[data-question-transcript-card]') || []);
+                    if (cards.length === 0) return;
+
+                    if (Array.isArray(questionTranscripts) && questionTranscripts.length > 0) {
+                        questionTranscripts.forEach((item, index) => {
+                            const questionNumber = item.question_number || index + 1;
+                            const card = cards.find((element) => Number(element.dataset.questionNumber) === Number(questionNumber))
+                                || cards[index];
+
+                            setQuestionTranscript(card, item.text || '');
+                        });
+                        return;
+                    }
+
+                    const parsed = parseQuestionTranscripts(transcriptText);
+                    const parsedNumbers = Object.keys(parsed);
+
+                    if (parsedNumbers.length > 0) {
+                        cards.forEach((card) => {
+                            const questionNumber = Number(card.dataset.questionNumber);
+
+                            if (parsed[questionNumber] !== undefined) {
+                                setQuestionTranscript(card, parsed[questionNumber]);
+                            }
+                        });
+                        return;
+                    }
+
+                    if (cards.length === 1) {
+                        setQuestionTranscript(cards[0], transcriptText);
+                    }
                 };
 
                 const updateStudentTranscriptPreview = (transcript) => {
+                    const partCard = transcript.closest('[data-part-card]');
+                    updateQuestionTranscriptPreviews(partCard, transcript.value);
+
                     const tabPane = transcript.closest('.tab-pane');
                     const preview = tabPane?.querySelector('[data-student-transcript-preview]');
                     if (!preview) return;
@@ -1014,7 +1107,8 @@
                 });
 
                 const transcribeAudio = async (button) => {
-                    const partCard = button.closest('[data-part-card]');
+                    const tabPane = button.closest('.tab-pane');
+                    const partCard = button.closest('[data-part-card]') || tabPane?.querySelector('[data-part-card]');
                     const transcript = partCard?.querySelector('textarea[name$="[transcript]"]');
 
                     if (!partCard || !transcript || !button.dataset.partKey) return;
@@ -1030,7 +1124,6 @@
                     button.dataset.originalHtml = originalHtml;
                     button.disabled = true;
                     button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang tạo...';
-                    setTranscribeStatus(partCard, 'Đang tạo transcript từ audio, vui lòng đợi...');
 
                     try {
                         const response = await fetch(transcribeUrl, {
@@ -1051,14 +1144,10 @@
                         }
 
                         transcript.value = payload.text || '';
+                        updateQuestionTranscriptPreviews(partCard, transcript.value, payload.question_transcripts || []);
                         transcript.dispatchEvent(new Event('input', { bubbles: true }));
-                        setTranscribeStatus(
-                            partCard,
-                            `Đã tạo transcript từ ${payload.audio_count || 1} audio. Giáo viên nên nghe lại và chỉnh sửa nếu cần.`,
-                            'success'
-                        );
                     } catch (error) {
-                        setTranscribeStatus(partCard, error.message || 'Không tạo được transcript từ audio.', 'error');
+                        window.alert(error.message || 'Không tạo được transcript từ audio.');
                     } finally {
                         button.disabled = false;
                         button.innerHTML = originalHtml;
