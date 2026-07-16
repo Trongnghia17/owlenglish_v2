@@ -296,6 +296,8 @@ class SkillController extends Controller
             'sections.*.groups.*.questions.*.feedback' => 'nullable|string',
             'sections.*.groups.*.questions.*.point' => 'nullable|numeric|min:0',
             'sections.*.groups.*.questions.*.question_type' => 'nullable|string',
+            'sections.*.groups.*.questions.*.allow_multiple_selection' => 'nullable|boolean',
+            'sections.*.groups.*.questions.*.count_each_correct' => 'nullable|boolean',
             // Answers for questions
             'sections.*.groups.*.questions.*.answers' => 'nullable|array',
             'sections.*.groups.*.questions.*.answers.*.content' => 'nullable|string',
@@ -532,6 +534,8 @@ class SkillController extends Controller
             $metadata = [
                 'question_type' => $questionData['question_type'] ?? $group->question_type ?? 'multiple_choice',
                 'answer_label' => $questionData['answer_label'] ?? null,
+                'allow_multiple_selection' => !empty($questionData['allow_multiple_selection']),
+                'count_each_correct' => !empty($questionData['count_each_correct']),
             ];
 
             // Store answers in metadata if provided

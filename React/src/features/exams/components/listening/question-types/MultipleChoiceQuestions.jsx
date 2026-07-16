@@ -73,7 +73,7 @@ function MultipleChoiceQuestions({ group, answers, onAnswerChange, showTips = tr
           return (
             <div key={question.id} className="listening-test__mc-card">
               <div className="listening-test__mc-card-header">
-                <div className="listening-test__mc-number">{question.number}</div>
+                <div className="listening-test__mc-number">{question.numberLabel || question.number}</div>
                 <div
                   className="listening-test__mc-question-text"
                   dangerouslySetInnerHTML={{ __html: question.content || '' }}

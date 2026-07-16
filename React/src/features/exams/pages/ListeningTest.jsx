@@ -261,7 +261,10 @@ const ListeningTest = () => {
         answers: answersArray,
         all_question_ids: allQuestionIds,
         time_spent: Math.max(0, configuredTimeLimit - timeRemaining),
-        total_questions: allQuestionIds.length,
+        total_questions: questionGroups.reduce(
+          (total, group) => total + group.questions.reduce((sum, question) => sum + (question.numberSpan || 1), 0),
+          0
+        ),
         answered_questions: getAnsweredCount(answers)
       };
 

@@ -372,6 +372,18 @@ const getQuestionAnswerSlots = (
   return [null];
 };
 
+const getQuestionNumberSpan = (question) => {
+  const metadata = parseMetadata(question?.metadata);
+  if (!metadata.count_each_correct) return 1;
+
+  const answers = Array.isArray(metadata.answers) ? metadata.answers : [];
+  const correctCount = answers.filter((answer) =>
+    answer?.is_correct === '1' || answer?.is_correct === 1 || answer?.is_correct === true
+  ).length;
+
+  return Math.max(correctCount, 1);
+};
+
 const getMatchingOptions = (
   questions = []
 ) => {
@@ -542,7 +554,12 @@ export const normalizeReadingSection = (
           (
             answerSlot,
             answerIndex
-          ) => ({
+          ) => {
+            const numberSpan = questionType === 'multiple_choice' ? getQuestionNumberSpan(question) : 1;
+            const startNumber = questionNumber;
+            questionNumber += numberSpan;
+
+            return ({
             id: shouldUseAnswerSlotIds
               ? `${question.id}:${answerIndex}`
               : question.id,
@@ -555,8 +572,13 @@ export const normalizeReadingSection = (
                 ? answerIndex
                 : null,
 
-            number:
-              questionNumber++,
+            number: startNumber,
+
+            numberSpan,
+
+            numberLabel: numberSpan > 1
+              ? `${startNumber}-${startNumber + numberSpan - 1}`
+              : String(startNumber),
 
             content:
               question.content,
@@ -576,7 +598,8 @@ export const normalizeReadingSection = (
 
             metadata:
               question.metadata
-          })
+            });
+          }
         );
       });
 
@@ -680,7 +703,10 @@ export const createReadingPartTitle = (
 export const getAnsweredCount = (
   answers = {}
 ) =>
-  Object.values(answers).filter(
-    (answer) =>
-      String(answer ?? '').trim() !== ''
-  ).length;
+  Object.values(answers).reduce((count, answer) => {
+    if (Array.isArray(answer)) {
+      return count + answer.filter((value) => String(value ?? '').trim() !== '').length;
+    }
+
+    return count + (String(answer ?? '').trim() !== '' ? 1 : 0);
+  }, 0);

@@ -429,8 +429,10 @@ const ReadingTest = () => {
           timeRemaining
         ),
 
-        total_questions:
-          allQuestionIds.length,
+        total_questions: questionGroups.reduce(
+          (total, group) => total + group.questions.reduce((sum, question) => sum + (question.numberSpan || 1), 0),
+          0
+        ),
 
         answered_questions:
           getAnsweredCount(answers)

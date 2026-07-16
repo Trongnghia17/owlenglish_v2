@@ -660,12 +660,14 @@
 
                             <div class="mb-2 question-options-section" style="display: none;">
                                 <div class="form-check mb-2">
+                                    <input type="hidden" name="sections[${sectionIdx}][groups][${groupIdx}][questions][${questionIndex}][allow_multiple_selection]" value="0">
                                     <input class="form-check-input" type="checkbox" name="sections[${sectionIdx}][groups][${groupIdx}][questions][${questionIndex}][allow_multiple_selection]" value="1">
-                                    <label class="form-check-label small">Allow multiple selection</label>
+                                    <label class="form-check-label small">Cho phép chọn nhiều đáp án</label>
                                 </div>
                                 <div class="form-check mb-2">
+                                    <input type="hidden" name="sections[${sectionIdx}][groups][${groupIdx}][questions][${questionIndex}][count_each_correct]" value="0">
                                     <input class="form-check-input" type="checkbox" name="sections[${sectionIdx}][groups][${groupIdx}][questions][${questionIndex}][count_each_correct]" value="1">
-                                    <label class="form-check-label small">Count each correct answer as separate question</label>
+                                    <label class="form-check-label small">Mỗi đáp án đúng tương ứng một số câu (ví dụ 17–18)</label>
                                 </div>
                             </div>
 

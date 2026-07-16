@@ -1091,6 +1091,30 @@
                                                                                             </div>
                                                                                         </div>
 
+                                                                                        <div class="mb-3 question-options-section"
+                                                                                            style="display: {{ $selectedQuestionType === 'multiple_choice' ? 'block' : 'none' }};">
+                                                                                            <div class="form-check mb-2">
+                                                                                                <input type="hidden"
+                                                                                                    name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][questions][{{ $qIndex }}][allow_multiple_selection]"
+                                                                                                    value="0">
+                                                                                                <input class="form-check-input" type="checkbox"
+                                                                                                    name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][questions][{{ $qIndex }}][allow_multiple_selection]"
+                                                                                                    value="1"
+                                                                                                    {{ old('sections.' . $sectionIndex . '.groups.' . $groupIndex . '.questions.' . $qIndex . '.allow_multiple_selection', $question->metadata['allow_multiple_selection'] ?? false) ? 'checked' : '' }}>
+                                                                                                <label class="form-check-label small">Cho phép chọn nhiều đáp án</label>
+                                                                                            </div>
+                                                                                            <div class="form-check">
+                                                                                                <input type="hidden"
+                                                                                                    name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][questions][{{ $qIndex }}][count_each_correct]"
+                                                                                                    value="0">
+                                                                                                <input class="form-check-input" type="checkbox"
+                                                                                                    name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][questions][{{ $qIndex }}][count_each_correct]"
+                                                                                                    value="1"
+                                                                                                    {{ old('sections.' . $sectionIndex . '.groups.' . $groupIndex . '.questions.' . $qIndex . '.count_each_correct', $question->metadata['count_each_correct'] ?? false) ? 'checked' : '' }}>
+                                                                                                <label class="form-check-label small">Mỗi đáp án đúng tương ứng một số câu (ví dụ 17–18)</label>
+                                                                                            </div>
+                                                                                        </div>
+
                                                                                         <!-- Answers List Section -->
                                                                                         <div
                                                                                             class="mb-3 answers-list-section">

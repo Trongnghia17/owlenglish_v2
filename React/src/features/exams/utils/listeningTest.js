@@ -184,6 +184,13 @@ export const getCorrectAnswerOptionCount = (question) => {
   return answers.filter(isCorrectAnswerOption).length;
 };
 
+export const getQuestionNumberSpan = (question) => {
+  const metadata = parseMetadata(question?.metadata);
+  return metadata.count_each_correct
+    ? Math.max(getCorrectAnswerOptionCount(question), 1)
+    : 1;
+};
+
 const normalizeAnswerOption = (answer, index) => {
   const answerObject = typeof answer === 'string' ? { content: answer } : answer || {};
   const content = stripParagraphWrapper(answerObject.content || answerObject.text || '');
@@ -336,19 +343,27 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
         answerSlots.length > 0 &&
         answerSlots[0] !== null;
 
-      return answerSlots.map((answerSlot, answerIndex) => ({
+      return answerSlots.map((answerSlot, answerIndex) => {
+        const numberSpan = questionType === 'multiple_choice' ? getQuestionNumberSpan(question) : 1;
+        const startNumber = questionNumber;
+        questionNumber += numberSpan;
+
+        return ({
         id: shouldUseAnswerSlotIds
           ? `${question.id}:${answerIndex}`
           : question.id,
         sourceQuestionId: question.id,
         answerIndex: shouldUseAnswerSlotIds ? answerIndex : null,
-        number: questionNumber++,
+        number: startNumber,
+        numberSpan,
+        numberLabel: numberSpan > 1 ? `${startNumber}-${startNumber + numberSpan - 1}` : String(startNumber),
         content: question.content,
         correctAnswer: answerSlot?.content ?? question.answer_content,
         questionType,
         imageUrl: toStorageUrl(question.image_url || question.image || question.media?.image),
         metadata: question.metadata
-      }));
+        });
+      });
     });
 
     const { options, optionsWithContent, optionTitle } = getGroupAnswerOptions(group);
@@ -404,4 +419,5 @@ export const getCurrentPartAudio = ({ skillData, sectionData, currentPartGroups 
 };
 
 export const getAnsweredCount = (answers = {}) =>
-  Object.values(answers).filter(hasAnswerValue).length;
+  Object.values(answers).reduce((count, answer) =>
+    count + (Array.isArray(answer) ? answer.filter(hasAnswerValue).length : (hasAnswerValue(answer) ? 1 : 0)), 0);

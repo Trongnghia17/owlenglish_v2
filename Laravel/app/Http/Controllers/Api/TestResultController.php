@@ -131,9 +131,7 @@ class TestResultController extends Controller
                     $isCorrect = false;
                     if ($this->hasAnswerValue($userAnswer)) {
                         $isCorrect = $this->checkAnswer($question, $userAnswer, $answerIndex);
-                        if ($isCorrect) {
-                            $correctCount++;
-                        }
+                        $correctCount += $this->getQuestionCredit($question, $userAnswer, $isCorrect);
                     }
 
                     // Get correct answer from metadata
@@ -653,6 +651,29 @@ class TestResultController extends Controller
 
         return ($question->questionGroup?->question_type === 'multiple_choice') ||
             (($metadata['question_type'] ?? null) === 'multiple_choice');
+    }
+
+    /**
+     * IELTS "Choose TWO/THREE" groups occupy one question number per correct
+     * option. Award one mark for every correctly selected option while keeping
+     * the stored answer result as fully-correct only when the complete set matches.
+     */
+    private function getQuestionCredit(ExamQuestion $question, $userAnswer, bool $isCorrect): int
+    {
+        $metadata = is_string($question->metadata)
+            ? json_decode($question->metadata, true)
+            : ($question->metadata ?? []);
+
+        if (!$this->isMultipleChoiceQuestion($question) || empty($metadata['count_each_correct'])) {
+            return $isCorrect ? 1 : 0;
+        }
+
+        $correctLetters = $this->normalizeChoiceTokens(
+            $this->getMultipleChoiceCorrectLetters($metadata['answers'] ?? [])
+        );
+        $selectedLetters = $this->normalizeChoiceTokens($userAnswer);
+
+        return count(array_intersect($selectedLetters, $correctLetters));
     }
 
     private function isMatchingChoiceQuestion(ExamQuestion $question): bool
