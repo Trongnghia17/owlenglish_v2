@@ -7,7 +7,8 @@
                 <div class="border-bottom pb-3 mb-3 d-flex justify-content-between align-items-center">
                     <div>
                         <h1 class="mb-1 h2 fw-bold">Chấm Speaking IELTS</h1>
-                        <p class="mb-0 text-muted">Quản lý bài Speaking học sinh đã nộp và phản hồi sau khi giáo viên chấm.</p>
+                        <p class="mb-0 text-muted">Quản lý bài Speaking học sinh đã nộp và phản hồi sau khi giáo viên chấm.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -21,8 +22,7 @@
                             <div class="col-md-5">
                                 <label class="form-label">Tìm kiếm</label>
                                 <input type="text" name="search" class="form-control"
-                                    placeholder="Mã bài, học sinh, email, đề thi..."
-                                    value="{{ $search }}">
+                                    placeholder="Mã bài, học sinh, email, đề thi..." value="{{ $search }}">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Trạng thái</label>
@@ -38,7 +38,8 @@
                                 </button>
                             </div>
                             <div class="col-md-2 d-flex align-items-end">
-                                <a href="{{ route('admin.speaking-submissions.index') }}" class="btn btn-outline-secondary w-100">
+                                <a href="{{ route('admin.speaking-submissions.index') }}"
+                                    class="btn btn-outline-secondary w-100">
                                     Làm mới
                                 </a>
                             </div>
@@ -69,34 +70,44 @@
                                     @forelse($submissions as $submission)
                                         @php
                                             $skill = $submission->skill ?? $submission->section?->examSkill;
-                                            $title = $submission->test?->name ?? $skill?->name ?? $submission->section?->title ?? 'Speaking Test';
+                                            $title =
+                                                $submission->test?->name ??
+                                                ($skill?->name ?? ($submission->section?->title ?? 'Speaking Test'));
                                             $isGraded = !empty($submission->speaking_feedback);
                                         @endphp
                                         <tr>
                                             <td class="fw-semibold">#{{ $submission->id }}</td>
                                             <td>
-                                                <div class="fw-semibold">{{ $submission->user?->name ?? 'Chưa có tên' }}</div>
-                                                <div class="text-muted small">{{ $submission->user?->email ?? $submission->user?->phone }}</div>
+                                                <div class="fw-semibold">{{ $submission->user?->name ?? 'Chưa có tên' }}
+                                                </div>
+                                                <div class="text-muted small">
+                                                    {{ $submission->user?->email ?? $submission->user?->phone }}</div>
                                             </td>
                                             <td>
                                                 <div class="fw-semibold">{{ $title }}</div>
-                                                <div class="text-muted small">{{ $submission->section?->title ?? ucfirst($skill?->skill_type ?? 'speaking') }}</div>
+                                                <div class="text-muted small">
+                                                    {{ $submission->section?->title ?? ucfirst($skill?->skill_type ?? 'speaking') }}
+                                                </div>
                                             </td>
                                             <td class="text-center">
-                                                <div>{{ $submission->created_at?->format('d/m/Y') }}</div>
-                                                <div class="text-muted small">{{ $submission->created_at?->format('H:i') }}</div>
+                                                <div>{{ $submission->created_at?->copy()->addHours(7)->format('d/m/Y') }}</div>
+                                                <div class="text-muted small">
+                                                    {{ $submission->created_at?->addHours(7)->format('H:i') }}
+                                                </div>
                                             </td>
                                             <td class="text-center">
-                                                @if($isGraded)
-                                                    <span class="badge bg-primary">{{ number_format((float) $submission->score, 1) }}</span>
+                                                @if ($isGraded)
+                                                    <span
+                                                        class="badge bg-primary">{{ number_format((float) $submission->score, 1) }}</span>
                                                 @else
                                                     <span class="text-muted">-</span>
                                                 @endif
                                             </td>
                                             <td class="text-center">
-                                                @if($isGraded)
+                                                @if ($isGraded)
                                                     <span class="badge bg-success">Đã chấm</span>
-                                                    <div class="text-muted small">{{ $submission->graded_at?->format('d/m/Y H:i') }}</div>
+                                                    <div class="text-muted small">
+                                                        {{ $submission->graded_at?->format('d/m/Y H:i') }}</div>
                                                 @else
                                                     <span class="badge bg-warning text-dark">Chờ chấm</span>
                                                 @endif
@@ -104,7 +115,8 @@
                                             <td class="text-center">
                                                 <a href="{{ route('admin.speaking-submissions.edit', $submission) }}"
                                                     class="btn btn-sm {{ $isGraded ? 'btn-outline-primary' : 'btn-primary' }}">
-                                                    <i class="bi bi-pencil-square me-1"></i>{{ $isGraded ? 'Sửa chấm' : 'Chấm bài' }}
+                                                    <i
+                                                        class="bi bi-pencil-square me-1"></i>{{ $isGraded ? 'Sửa chấm' : 'Chấm bài' }}
                                                 </a>
                                             </td>
                                         </tr>
@@ -120,7 +132,7 @@
                             </table>
                         </div>
 
-                        @if($submissions->hasPages())
+                        @if ($submissions->hasPages())
                             <div class="d-flex justify-content-center mt-4">
                                 {{ $submissions->links() }}
                             </div>

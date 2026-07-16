@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '@/assets/images/logo.png';
 import closeIcon from '@/assets/images/nutx.svg';
-import clockIcon from '@/assets/images/clock.svg';
+import clockIcon from '@/assets/images/Vector_oclock.svg';
 import {
   SPEAKING_CRITERIA_ITEMS,
   parseSpeakingFeedback

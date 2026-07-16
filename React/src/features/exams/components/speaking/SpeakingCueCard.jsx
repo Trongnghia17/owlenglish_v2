@@ -24,6 +24,14 @@ const getCueQuestion = (groups) =>
 export const getCueQuestionId = (groups) => getCueQuestion(groups)?.id;
 
 const getCueCardHtml = (groups) => {
+  const groupCueContent = String(groups[0]?.cueContent || '').trim();
+
+  if (groupCueContent) {
+    return hasHtmlTags(groupCueContent)
+      ? groupCueContent
+      : formatPlainCueCard(groupCueContent);
+  }
+
   const cueQuestion = getCueQuestion(groups);
   const cueContent = String(cueQuestion?.content || '').trim();
 
@@ -31,7 +39,7 @@ const getCueCardHtml = (groups) => {
     return hasHtmlTags(cueContent) ? cueContent : formatPlainCueCard(cueContent);
   }
 
-  const fallbackTitle = groups[0]?.topicTitle || 'Speaking Part 2';
+  const fallbackTitle = groups[0]?.topicTitle || groups[0]?.title || 'Speaking Part 2';
   return `<p>${escapeHtml(fallbackTitle)}</p>`;
 };
 

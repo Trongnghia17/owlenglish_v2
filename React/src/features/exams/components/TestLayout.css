@@ -480,12 +480,12 @@
 }
 
 .test-layout__submit-modal-button--primary {
-    background: #045CCE;
+    background: #6920E0;
     color: #FFFFFF;
 }
 
 .test-layout__submit-modal-button--primary:hover {
-    background: #0349B4;
+    background: #6920E0;
 }
 
 .test-layout__submit-modal-button--secondary {

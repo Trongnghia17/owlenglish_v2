@@ -390,6 +390,7 @@ const SpeakingTest = () => {
   }
 
   const isPartTwo = currentPartTab === 2;
+  const usesPartCardLayout = currentPartTab === 1 || isPartTwo;
 
   return (
     <TestLayout
@@ -409,8 +410,8 @@ const SpeakingTest = () => {
       fontSize={fontSize}
       onFontSizeChange={setFontSize}
     >
-      <div className={`speaking-test__main ${isPartTwo ? 'speaking-test__main--part-two' : ''}`}>
-        <div className={`speaking-test__content ${isPartTwo ? 'speaking-test__content--part-two' : ''} ${fontSize !== 'normal' ? `speaking-test__content--${fontSize}` : ''}`}>
+      <div className={`speaking-test__main ${usesPartCardLayout ? 'speaking-test__main--part-two' : ''}`}>
+        <div className={`speaking-test__content ${usesPartCardLayout ? 'speaking-test__content--part-two' : ''} ${fontSize !== 'normal' ? `speaking-test__content--${fontSize}` : ''}`}>
           <div className="speaking-test__part-header">
             <h2 className="speaking-test__part-title">
               Speaking Part {currentPartTab}

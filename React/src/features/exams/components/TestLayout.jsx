@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '@/assets/images/logo.png'
 import closeIcon from '@/assets/images/nutx.svg'
-import clockIcon from '@/assets/images/clock.svg'
+import clockIcon from '@/assets/images/Vector_oclock.svg';
 import fileIcon from '@/assets/images/file.svg'
 import fontIcon from '@/assets/images/aa.svg'
 import fullscreenIcon from '@/assets/images/zoom.svg'

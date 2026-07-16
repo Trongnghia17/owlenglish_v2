@@ -126,6 +126,7 @@ export const normalizeSpeakingSection = (section, partNumber, startNumber) => {
         topicTitle: getTopicTitle(section, group, groupIndex),
         title: section?.title || `Part ${partNumber}`,
         content: section?.content || group?.instructions || group?.content || '',
+        cueContent: group?.content || '',
         questions
       });
 
