@@ -45,6 +45,12 @@
                     .map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === selectedValue ? 'selected' : ''}>${escapeHtml(label)}</option>`)
                     .join('');
                 const questionTypeOptionsHtml = buildQuestionTypeOptionsHtml();
+                const sharedMatchingTypes = new Set(['matching_features', 'matching_sentence_endings']);
+                const isSharedMatchingType = (value) => sharedMatchingTypes.has(value);
+                const matchingTypeConfig = {
+                    matching_features: { title: 'Danh sách features dùng chung', optionLabel: 'Feature', questionLabel: 'Feature đúng' },
+                    matching_sentence_endings: { title: 'Danh sách sentence endings dùng chung', optionLabel: 'Sentence ending', questionLabel: 'Ending đúng' }
+                };
                 const buildSectionQuestionTypeSelectHtml = () => {
                     if (!['speaking', 'writing'].includes(skillType) || !sectionQuestionTypeFilterGroups.length) {
                         return '';
@@ -112,7 +118,9 @@
                         'delete-answer': () => deleteItem(btn, '.answer-item', 'answer'),
                         'move-answer-up': () => moveAnswer(btn, -1),
                         'move-answer-down': () => moveAnswer(btn, 1),
-                        'add-multiple-answers': () => addMultipleAnswers(btn)
+                        'add-multiple-answers': () => addMultipleAnswers(btn),
+                        'add-shared-matching-option': () => addSharedMatchingOption(btn),
+                        'delete-shared-matching-option': () => deleteSharedMatchingOption(btn)
                     };
 
                     if (actions[action]) {
@@ -142,6 +150,19 @@
                             optionsSection.style.display = e.target.value === 'multiple_choice' ? 'block' : 'none';
                         }
                     }
+
+                    if (e.target.matches('.question-span-select')) {
+                        const questionItem = e.target.closest('.question-item');
+                        const span = Number(e.target.value) || 1;
+                        const pointInput = questionItem?.querySelector('input[name$="[point]"]');
+                        const multiSelectInput = questionItem?.querySelector('input[name$="[allow_multiple_selection]"][type="checkbox"]');
+                        const countEachInput = questionItem?.querySelector('input[name$="[count_each_correct]"][type="checkbox"]');
+
+                        if (pointInput) pointInput.value = span;
+                        if (multiSelectInput) multiSelectInput.checked = span > 1;
+                        if (countEachInput) countEachInput.checked = span > 1;
+                        updateAllQuestionNumbers();
+                    }
                     
                     // Handle group question type select (for Table Selection)
                     if (e.target.matches('.group-question-type-select')) {
@@ -150,6 +171,11 @@
                         if (tableSelectionOptions) {
                             tableSelectionOptions.style.display = e.target.value === 'table_selection' ? 'block' : 'none';
                         }
+                        renderSharedMatchingBuilder(groupItem);
+                    }
+
+                    if (e.target.matches('.shared-matching-option-content')) {
+                        refreshSharedMatchingQuestionSelects(e.target.closest('.question-group-item'));
                     }
 
                     if (e.target.matches('.section-question-type-select')) {
@@ -172,7 +198,191 @@
                     initImagePreview();
                     initBuilderNavigationScroll();
                     updateNavigation();
+                    updateAllQuestionNumbers();
+                    initializeSharedMatchingBuilders();
                 });
+
+                document.getElementById('skillForm')?.addEventListener('submit', function () {
+                    document.querySelectorAll('.question-group-item').forEach(groupItem => {
+                        if (isSharedMatchingType(groupItem.querySelector('.group-question-type-select')?.value)) {
+                            syncSharedMatchingPayload(groupItem);
+                        }
+                    });
+                });
+
+                function optionLetter(index) {
+                    let value = index + 1;
+                    let letter = '';
+                    while (value > 0) {
+                        value--;
+                        letter = String.fromCharCode(65 + (value % 26)) + letter;
+                        value = Math.floor(value / 26);
+                    }
+                    return letter;
+                }
+
+                function getQuestionPath(questionItem) {
+                    const contentInput = questionItem?.querySelector('input[name$="[content]"][name*="[questions]"]');
+                    return contentInput?.name.match(/^(sections\[\d+\]\[groups\]\[\d+\]\[questions\]\[\d+\])/i)?.[1] || '';
+                }
+
+                function readExistingMatchingOptions(groupItem) {
+                    const firstQuestion = groupItem.querySelector('.question-item');
+                    if (!firstQuestion) return [];
+                    return Array.from(firstQuestion.querySelectorAll('.answers-list .answer-item')).map((answerItem, index) => ({
+                        content: answerItem.querySelector('[name$="[content]"]')?.value || '',
+                        feedback: answerItem.querySelector('[name$="[feedback]"]')?.value || '',
+                        letter: optionLetter(index)
+                    }));
+                }
+
+                function getExistingCorrectIndex(questionItem) {
+                    const answers = Array.from(questionItem.querySelectorAll('.answers-list .answer-item'));
+                    const index = answers.findIndex(answer => answer.querySelector('[name$="[is_correct]"]')?.checked);
+                    if (index >= 0) return index;
+                    const legacyAnswer = questionItem.querySelector('input[name$="[answer_content]"]')?.value?.trim().toUpperCase();
+                    return Math.max(0, answers.findIndex((_, answerIndex) => optionLetter(answerIndex) === legacyAnswer));
+                }
+
+                function sharedMatchingOptionRow(option = {}, index = 0) {
+                    return `<div class="shared-matching-option-row row g-2 align-items-center mb-2">
+                        <div class="col-auto"><span class="badge text-bg-primary shared-matching-letter">${optionLetter(index)}</span></div>
+                        <div class="col">
+                            <input type="text" class="form-control form-control-sm shared-matching-option-content" value="${escapeHtml(option.content || '')}" placeholder="Nhập nội dung đáp án dùng chung">
+                            <input type="hidden" class="shared-matching-option-feedback" value="${escapeHtml(option.feedback || '')}">
+                        </div>
+                        <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger" data-action="delete-shared-matching-option" title="Xóa đáp án"><i class="bi bi-trash"></i></button></div>
+                    </div>`;
+                }
+
+                function renderSharedMatchingBuilder(groupItem) {
+                    if (!groupItem) return;
+                    const type = groupItem.querySelector('.group-question-type-select')?.value || '';
+                    const oldBuilder = groupItem.querySelector(':scope > .group-content > .shared-matching-builder');
+                    groupItem.classList.toggle('shared-matching-mode', isSharedMatchingType(type));
+                    if (!isSharedMatchingType(type)) {
+                        if (oldBuilder) oldBuilder.hidden = true;
+                        return;
+                    }
+                    if (oldBuilder) oldBuilder.hidden = false;
+
+                    const questionsContainer = groupItem.querySelector(':scope > .group-content > .questions-container');
+                    if (!questionsContainer) return;
+                    const config = matchingTypeConfig[type];
+                    const existingOptions = oldBuilder
+                        ? Array.from(oldBuilder.querySelectorAll('.shared-matching-option-row')).map(row => ({
+                            content: row.querySelector('.shared-matching-option-content')?.value || '',
+                            feedback: row.querySelector('.shared-matching-option-feedback')?.value || ''
+                        }))
+                        : readExistingMatchingOptions(groupItem);
+                    const correctIndexes = Array.from(groupItem.querySelectorAll('.question-item')).map(question =>
+                        question.querySelector('.shared-matching-correct-select')?.value ?? getExistingCorrectIndex(question)
+                    );
+
+                    if (!oldBuilder) {
+                        questionsContainer.insertAdjacentHTML('beforebegin', `<div class="shared-matching-builder card border-primary-subtle mb-3">
+                            <div class="card-header bg-primary-subtle d-flex justify-content-between align-items-center gap-2">
+                                <div><strong class="shared-matching-title">${config.title}</strong><div class="small text-muted">Nhập một lần ở đây, sau đó mỗi câu chỉ chọn letter đúng.</div></div>
+                                <button type="button" class="btn btn-sm btn-primary" data-action="add-shared-matching-option"><i class="bi bi-plus-lg me-1"></i>Thêm ${config.optionLabel}</button>
+                            </div>
+                            <div class="card-body shared-matching-options"></div>
+                        </div>`);
+                    } else {
+                        oldBuilder.querySelector('.shared-matching-title').textContent = config.title;
+                        oldBuilder.querySelector('[data-action="add-shared-matching-option"]').innerHTML = `<i class="bi bi-plus-lg me-1"></i>Thêm ${config.optionLabel}`;
+                    }
+
+                    const builder = groupItem.querySelector(':scope > .group-content > .shared-matching-builder');
+                    const optionsList = builder.querySelector('.shared-matching-options');
+                    if (!oldBuilder) {
+                        optionsList.innerHTML = (existingOptions.length ? existingOptions : [{}, {}]).map(sharedMatchingOptionRow).join('');
+                    }
+                    refreshSharedMatchingQuestionSelects(groupItem, correctIndexes);
+                }
+
+                function initializeSharedMatchingBuilders() {
+                    document.querySelectorAll('.question-group-item').forEach(renderSharedMatchingBuilder);
+                }
+
+                function addSharedMatchingOption(btn) {
+                    const groupItem = btn.closest('.question-group-item');
+                    const list = groupItem.querySelector('.shared-matching-options');
+                    list.insertAdjacentHTML('beforeend', sharedMatchingOptionRow({}, list.children.length));
+                    refreshSharedMatchingQuestionSelects(groupItem);
+                }
+
+                function deleteSharedMatchingOption(btn) {
+                    const groupItem = btn.closest('.question-group-item');
+                    const rows = groupItem.querySelectorAll('.shared-matching-option-row');
+                    if (rows.length <= 1) {
+                        alert('Cần giữ lại ít nhất một đáp án dùng chung.');
+                        return;
+                    }
+                    const deletedRow = btn.closest('.shared-matching-option-row');
+                    const deletedIndex = Array.from(rows).indexOf(deletedRow);
+                    groupItem.querySelectorAll('.shared-matching-correct-select').forEach(select => {
+                        const selectedIndex = Number(select.value || 0);
+                        select.value = selectedIndex > deletedIndex ? selectedIndex - 1 : (selectedIndex === deletedIndex ? 0 : selectedIndex);
+                    });
+                    deletedRow.remove();
+                    groupItem.querySelectorAll('.shared-matching-option-row').forEach((row, index) => row.querySelector('.shared-matching-letter').textContent = optionLetter(index));
+                    refreshSharedMatchingQuestionSelects(groupItem);
+                }
+
+                function refreshSharedMatchingQuestionSelects(groupItem, preferredValues = []) {
+                    if (!groupItem || !isSharedMatchingType(groupItem.querySelector('.group-question-type-select')?.value)) return;
+                    const config = matchingTypeConfig[groupItem.querySelector('.group-question-type-select').value];
+                    const options = Array.from(groupItem.querySelectorAll('.shared-matching-option-content')).map(input => input.value);
+                    groupItem.querySelectorAll('.question-item').forEach((questionItem, questionIndex) => {
+                        let holder = questionItem.querySelector('.shared-matching-correct-holder');
+                        const currentValue = preferredValues[questionIndex] ?? holder?.querySelector('select')?.value ?? 0;
+                        if (!holder) {
+                            questionItem.querySelector('.answers-list-section')?.insertAdjacentHTML('beforebegin', '<div class="mb-3 shared-matching-correct-holder"></div>');
+                            holder = questionItem.querySelector('.shared-matching-correct-holder');
+                        }
+                        if (!holder) return;
+                        holder.innerHTML = `<label class="form-label small fw-semibold">${config.questionLabel}</label>
+                            <select class="form-select form-select-sm shared-matching-correct-select">${options.map((content, index) => `<option value="${index}" ${Number(currentValue) === index ? 'selected' : ''}>${optionLetter(index)} — ${escapeHtml(content || '(chưa nhập nội dung)')}</option>`).join('')}</select>`;
+                    });
+                }
+
+                function syncSharedMatchingPayload(groupItem) {
+                    const type = groupItem.querySelector('.group-question-type-select')?.value || '';
+                    const options = Array.from(groupItem.querySelectorAll('.shared-matching-option-row')).map((row, index) => ({
+                        letter: optionLetter(index),
+                        content: row.querySelector('.shared-matching-option-content')?.value || '',
+                        feedback: row.querySelector('.shared-matching-option-feedback')?.value || ''
+                    }));
+                    groupItem.querySelectorAll('.question-item').forEach(questionItem => {
+                        const path = getQuestionPath(questionItem);
+                        if (!path) return;
+                        const correctIndex = Number(questionItem.querySelector('.shared-matching-correct-select')?.value || 0);
+                        const answersSection = questionItem.querySelector('.answers-list-section');
+                        const answersList = answersSection?.querySelector('.answers-list');
+                        if (!answersList) return;
+                        answersList.innerHTML = options.map((option, index) => `
+                            <input type="hidden" name="${path}[answers][${index}][letter]" value="${escapeHtml(option.letter)}">
+                            <input type="hidden" name="${path}[answers][${index}][content]" value="${escapeHtml(option.content)}">
+                            <input type="hidden" name="${path}[answers][${index}][feedback]" value="${escapeHtml(option.feedback)}">
+                            ${index === correctIndex ? `<input type="hidden" name="${path}[answers][${index}][is_correct]" value="1">` : ''}`).join('');
+                        answersSection.querySelector(':scope > .mt-3')?.remove();
+                        questionItem.querySelectorAll('.question-type-select').forEach(select => select.value = type);
+
+                        let typeInput = questionItem.querySelector(`input.shared-matching-question-type[name="${path}[question_type]"]`);
+                        if (!typeInput) {
+                            questionItem.insertAdjacentHTML('beforeend', `<input type="hidden" class="shared-matching-question-type" name="${path}[question_type]">`);
+                            typeInput = questionItem.querySelector('input.shared-matching-question-type');
+                        }
+                        typeInput.value = type;
+
+                        let legacyInput = questionItem.querySelector(`input.shared-matching-answer-content[name="${path}[answer_content]"]`);
+                        if (!legacyInput) {
+                            questionItem.insertAdjacentHTML('beforeend', `<input type="hidden" class="shared-matching-answer-content" name="${path}[answer_content]">`);
+                            legacyInput = questionItem.querySelector('input.shared-matching-answer-content');
+                        }
+                        legacyInput.value = options[correctIndex]?.letter || '';
+                    });
+                }
 
                 // Initialize image preview
                 function initImagePreview() {
@@ -640,6 +850,17 @@
                                 </div>
                             </div>
 
+                            ${['reading', 'listening'].includes(skillType) ? `
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Số câu / kiểu chọn</label>
+                                    <select class="form-select form-select-sm question-span-select" name="sections[${sectionIdx}][groups][${groupIdx}][questions][${questionIndex}][question_span]">
+                                        <option value="1">Mặc định — 1 câu / 1 điểm</option>
+                                        <option value="2">Choose TWO Letters — 2 câu / 2 điểm</option>
+                                        <option value="3">Choose THREE Letters — 3 câu / 3 điểm</option>
+                                    </select>
+                                </div>
+                            ` : ''}
+
 
                             <div class="mb-3 answers-list-section">
                                 <div class="answers-list" data-question-id="${sectionIdx}-${groupIdx}-${questionIndex}">
@@ -676,13 +897,28 @@
                 `);
 
                     queueEditorById(`question-content-new-${sectionIdx}-${groupIdx}-${questionIndex}`);
+                    if (isSharedMatchingType(selectedGroupType)) {
+                        renderSharedMatchingBuilder(groupItem);
+                    }
                     updateQuestionNumbers(groupItem);
                     updateNavigation();
                 }
 
                 function updateQuestionNumbers(groupItem) {
-                    groupItem.querySelectorAll('.question-item').forEach((question, index) => {
-                        question.querySelector('strong').textContent = `Question ${index + 1}`;
+                    updateAllQuestionNumbers();
+                }
+
+                function updateAllQuestionNumbers() {
+                    let questionNumber = 1;
+
+                    document.querySelectorAll('.section-item .question-item').forEach(question => {
+                        const span = Math.max(1, Number(question.querySelector('.question-span-select')?.value) || 1);
+                        const endNumber = questionNumber + span - 1;
+                        const label = span > 1 ? `${questionNumber} - ${endNumber}` : `${questionNumber}`;
+                        const header = question.querySelector('.d-flex.align-items-center.gap-2 strong');
+
+                        if (header) header.textContent = `Question ${label}`;
+                        questionNumber = endNumber + 1;
                     });
                 }
 

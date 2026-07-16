@@ -148,6 +148,8 @@ class TestResultController extends Controller
                         'audio_original_name' => $data['audio_file']['original_name'] ?? null,
                         'correct_answer' => $correctAnswer,
                         'is_correct' => $isCorrect,
+                        'question_span' => max(1, min(3, (int) ($question->question_span ?? 1))),
+                        'question_type' => $this->getQuestionType($question),
                         'part' => $partName,
                         'section_id' => $sectionId,
                     ];
@@ -286,7 +288,8 @@ class TestResultController extends Controller
             $this->attachSpeakingPrompts($result);
         }
 
-        $this->attachNoteCompletionCorrectAnswers($result);
+        $this->attachCorrectAnswers($result);
+        $this->collapseLegacyShortAnswerResults($result);
 
         return response()->json([
             'success' => true,
@@ -394,7 +397,7 @@ class TestResultController extends Controller
         return trim((string) ($question->content ?: $question->hint ?: $question->feedback ?: ''));
     }
 
-    private function attachNoteCompletionCorrectAnswers(TestResult $result): void
+    private function attachCorrectAnswers(TestResult $result): void
     {
         $answers = is_array($result->answers) ? $result->answers : [];
         $questionIds = collect($answers)
@@ -421,13 +424,114 @@ class TestResultController extends Controller
 
                 $question = $questions->get($answer['question_id'] ?? null);
 
-                if ($question && $this->isNoteCompletionQuestion($question)) {
-                    $answer['correct_answer'] = $this->getCorrectAnswerText($question);
+                if ($question) {
+                    $answerIndex = isset($answer['answer_index']) && is_numeric($answer['answer_index'])
+                        ? (int) $answer['answer_index']
+                        : null;
+                    $answer['correct_answer'] = $this->getCorrectAnswerText($question, $answerIndex);
+                    $answer['question_span'] = max(1, min(3, (int) ($question->question_span ?? 1)));
+                    $answer['question_type'] = $this->getQuestionType($question);
                 }
 
                 return $answer;
             })
             ->all();
+    }
+
+    private function collapseLegacyShortAnswerResults(TestResult $result): void
+    {
+        $answers = is_array($result->answers) ? $result->answers : [];
+        $questionIds = collect($answers)->pluck('question_id')->filter()->unique()->values();
+
+        if ($questionIds->isEmpty()) {
+            return;
+        }
+
+        $questions = ExamQuestion::query()
+            ->with('questionGroup')
+            ->whereIn('id', $questionIds)
+            ->get()
+            ->keyBy('id');
+
+        $normalizedAnswers = collect($answers)
+            ->groupBy(fn ($answer) => $answer['question_id'] ?? uniqid('answer_', true))
+            ->flatMap(function ($questionAnswers, $questionId) use ($questions) {
+                $question = $questions->get($questionId);
+
+                if (!$question || !$this->isShortAnswerQuestion($question) || $questionAnswers->count() === 1) {
+                    return $questionAnswers;
+                }
+
+                $answer = $questionAnswers->first();
+                $userAnswer = $questionAnswers
+                    ->pluck('user_answer')
+                    ->first(fn ($value) => $this->hasAnswerValue($value));
+                $isCorrect = $this->hasAnswerValue($userAnswer)
+                    ? $this->checkAnswer($question, $userAnswer)
+                    : false;
+
+                $answer['answer_index'] = null;
+                $answer['user_answer'] = $userAnswer;
+                $answer['correct_answer'] = $this->getCorrectAnswerText($question);
+                $answer['is_correct'] = $isCorrect;
+
+                return [$answer];
+            })
+            ->values();
+
+        $questionNumberByPart = [];
+        $normalizedAnswers = $normalizedAnswers->map(function ($answer) use (&$questionNumberByPart) {
+            $part = (string) ($answer['part'] ?? 'Part 1');
+            $questionNumberByPart[$part] = ($questionNumberByPart[$part] ?? 0) + 1;
+            $answer['question_number'] = $questionNumberByPart[$part];
+            return $answer;
+        });
+
+        $result->answers = $normalizedAnswers->all();
+
+        $totalQuestions = 0;
+        $answeredQuestions = 0;
+        $correctAnswers = 0;
+
+        foreach ($normalizedAnswers as $answer) {
+            $question = $questions->get($answer['question_id'] ?? null);
+            if (!$question) {
+                continue;
+            }
+
+            $span = max(1, min(3, (int) ($question->question_span ?? 1)));
+            $userAnswer = $answer['user_answer'] ?? null;
+            $isCorrect = $this->hasAnswerValue($userAnswer)
+                ? $this->checkAnswer($question, $userAnswer)
+                : false;
+
+            $totalQuestions += $span;
+            if (is_array($userAnswer)) {
+                $answeredQuestions += min($span, count(array_filter($userAnswer, fn ($value) => $this->hasAnswerValue($value))));
+            } elseif ($this->hasAnswerValue($userAnswer)) {
+                $answeredQuestions += $span;
+            }
+            $correctAnswers += $this->getQuestionCredit($question, $userAnswer, $isCorrect);
+        }
+
+        $result->total_questions = $totalQuestions;
+        $result->answered_questions = $answeredQuestions;
+        $result->correct_answers = $correctAnswers;
+        $result->score = $this->calculateBandScore($correctAnswers, $totalQuestions);
+    }
+
+    private function isShortAnswerQuestion(ExamQuestion $question): bool
+    {
+        return $this->getQuestionType($question) === 'short_answer_questions';
+    }
+
+    private function getQuestionType(ExamQuestion $question): ?string
+    {
+        $metadata = is_string($question->metadata)
+            ? json_decode($question->metadata, true)
+            : ($question->metadata ?? []);
+
+        return $question->questionGroup?->question_type ?? ($metadata['question_type'] ?? null);
     }
 
     /**
@@ -594,7 +698,7 @@ class TestResultController extends Controller
 
         if ($this->isFlowChartCompletionQuestion($question)) {
             $flowCorrectAnswers = $this->getFlowChartCorrectAnswers($metadata['answers']);
-            return $flowCorrectAnswers[0] ?? '';
+            return implode(', ', $flowCorrectAnswers);
         }
 
         if ($this->isSentenceCompletionQuestion($question) || $this->isNoteCompletionQuestion($question)) {
@@ -631,16 +735,18 @@ class TestResultController extends Controller
             return trim(strip_tags((string) $content));
         }
 
-        // Find first correct answer
-        $correctAnswer = collect($metadata['answers'])
-            ->first(fn($ans) => ($ans['is_correct'] ?? 0) == 1 || ($ans['is_correct'] ?? false) === true);
+        $correctAnswers = collect($metadata['answers'])
+            ->filter(fn($ans) => ($ans['is_correct'] ?? 0) == 1 || ($ans['is_correct'] ?? false) === true)
+            ->map(fn($answer) => trim(strip_tags((string) ($answer['content'] ?? ''))))
+            ->filter()
+            ->unique(fn($answer) => strtolower($answer))
+            ->values();
 
-        if (!$correctAnswer) {
+        if ($correctAnswers->isEmpty()) {
             return $fallbackCorrectAnswer;
         }
 
-        $content = $correctAnswer['content'] ?? '';
-        return trim(strip_tags($content));
+        return $correctAnswers->implode(', ');
     }
 
     private function isMultipleChoiceQuestion(ExamQuestion $question): bool
@@ -664,7 +770,9 @@ class TestResultController extends Controller
             ? json_decode($question->metadata, true)
             : ($question->metadata ?? []);
 
-        if (!$this->isMultipleChoiceQuestion($question) || empty($metadata['count_each_correct'])) {
+        $questionSpan = max(1, min(3, (int) ($question->question_span ?? 1)));
+
+        if (!$this->isMultipleChoiceQuestion($question) || $questionSpan === 1) {
             return $isCorrect ? 1 : 0;
         }
 
@@ -673,7 +781,7 @@ class TestResultController extends Controller
         );
         $selectedLetters = $this->normalizeChoiceTokens($userAnswer);
 
-        return count(array_intersect($selectedLetters, $correctLetters));
+        return min($questionSpan, count(array_intersect($selectedLetters, $correctLetters)));
     }
 
     private function isMatchingChoiceQuestion(ExamQuestion $question): bool

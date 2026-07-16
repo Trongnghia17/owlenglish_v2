@@ -109,10 +109,23 @@ export default function TestLayout({
   // Xử lý nộp bài
   const handleSubmit = useCallback(() => {
     const totalQuestions = questionGroups.reduce((total, group) => {
-      return total + (group.questions?.length || 0);
+      return total + (group.questions || []).reduce(
+        (sum, question) => sum + (question.questionSpan || question.numberSpan || 1),
+        0
+      );
     }, 0);
 
-    const answeredCount = Object.keys(answers).filter(key => hasAnswerValue(answers[key])).length;
+    const answeredCount = questionGroups.reduce((total, group) =>
+      total + (group.questions || []).reduce((sum, question) => {
+        const answer = answers[question.id];
+        const span = question.questionSpan || question.numberSpan || 1;
+
+        if (Array.isArray(answer)) {
+          return sum + Math.min(span, answer.filter(hasAnswerValue).length);
+        }
+
+        return sum + (hasAnswerValue(answer) ? span : 0);
+      }, 0), 0);
     const isComplete = answeredCount === totalQuestions;
     setIsTestComplete(isComplete);
     setShowSubmitModal(true);
@@ -500,7 +513,10 @@ export default function TestLayout({
                 {parts.map((part) => {
                   const partGroups = questionGroups.filter(g => g.part === part.part);
                   const partQuestions = partGroups.flatMap(g => g.questions || []);
-                  const questionCount = partQuestions.length;
+                  const questionCount = partQuestions.reduce(
+                    (total, question) => total + (question.questionSpan || question.numberSpan || 1),
+                    0
+                  );
 
                   return (
                     <button
@@ -525,7 +541,7 @@ export default function TestLayout({
                       }`}
                     onClick={() => handleQuestionClick(q.number || index + 1)}
                   >
-                    {q.number || index + 1}
+                    {q.numberLabel || q.number || index + 1}
                   </button>
                 ))}
               </div>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '@/assets/images/logo.png';
 import closeIcon from '@/assets/images/nutx.svg';
+import dowload from '@/assets/images/dowload.svg';
 import clockIcon from '@/assets/images/Vector_oclock.svg';
 import { parseWritingFeedback } from '../../utils/writingFeedback';
 import { normalizeHtmlMediaSources } from '../../utils/readingTest';
@@ -714,13 +715,16 @@ const WritingSummaryCard = ({ tasks, feedback, result }) => {
 
         <div className="writing-feedback__summary-divider" />
         <p className="writing-feedback__summary-message">{APPRECIATION_TEXT} 🎉</p>
-        <button
+        <div className="writing-feedback__summary-actions">
+          <button
           type="button"
           className="writing-feedback__summary-download"
           onClick={() => setDownloadState('confirm')}
         >
+          <img className='writing-feedback__summary-download-icon' src={dowload} alt="tải xuống" />
           Tải xuống bài làm
         </button>
+        </div>
       </div>
 
       {downloadState && (

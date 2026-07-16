@@ -23,7 +23,6 @@ const TWO_COLUMN_QUESTION_TYPES = new Set([
 ]);
 
 const MULTI_SLOT_TEXT_QUESTION_TYPES = new Set([
-  'short_answer_questions',
   'summary_completion'
 ]);
 
@@ -185,6 +184,9 @@ export const getCorrectAnswerOptionCount = (question) => {
 };
 
 export const getQuestionNumberSpan = (question) => {
+  const configuredSpan = Number(question?.question_span);
+  if ([1, 2, 3].includes(configuredSpan)) return configuredSpan;
+
   const metadata = parseMetadata(question?.metadata);
   return metadata.count_each_correct
     ? Math.max(getCorrectAnswerOptionCount(question), 1)
@@ -344,7 +346,7 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
         answerSlots[0] !== null;
 
       return answerSlots.map((answerSlot, answerIndex) => {
-        const numberSpan = questionType === 'multiple_choice' ? getQuestionNumberSpan(question) : 1;
+        const numberSpan = getQuestionNumberSpan(question);
         const startNumber = questionNumber;
         questionNumber += numberSpan;
 
@@ -360,6 +362,7 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
         content: question.content,
         correctAnswer: answerSlot?.content ?? question.answer_content,
         questionType,
+        questionSpan: numberSpan,
         imageUrl: toStorageUrl(question.image_url || question.image || question.media?.image),
         metadata: question.metadata
         });
@@ -368,6 +371,7 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
 
     const { options, optionsWithContent, optionTitle } = getGroupAnswerOptions(group);
     const fallbackNumber = questions[0]?.number || startQuestionNumber;
+    const lastQuestion = questions[questions.length - 1];
 
     groups.push({
       id: group.id,
@@ -384,7 +388,9 @@ export const normalizeListeningSection = (section, partNumber = 1, startQuestion
       optionTitle,
       questions,
       startNumber: questions[0]?.number || fallbackNumber,
-      endNumber: questions[questions.length - 1]?.number || fallbackNumber
+      endNumber: lastQuestion
+        ? lastQuestion.number + (lastQuestion.numberSpan || 1) - 1
+        : fallbackNumber
     });
   });
 

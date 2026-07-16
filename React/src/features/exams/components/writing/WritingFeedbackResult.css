@@ -5,7 +5,13 @@
   color: #1f2937;
   font-family: Inter, sans-serif;
 }
-
+.writing-feedback__summary-actions{
+  display: flex;
+  justify-content: center;
+}
+.writing-feedback__summary-download-icon{
+  margin-right: 5px;
+}
 .writing-feedback *,
 .writing-feedback *::before,
 .writing-feedback *::after {

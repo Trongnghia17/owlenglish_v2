@@ -19,7 +19,7 @@ const SpeakingQuestionContent = memo(function SpeakingQuestionContent({
     <div className={`speaking-test__question-row ${questionRecording ? 'has-recording' : ''}`}>
       <div className="speaking-test__question-line">
         <span className="speaking-test__question-number">
-          {question.displayNumber || qIndex + 1}
+          {question.numberLabel || question.displayNumber || qIndex + 1}
         </span>
         <div
           className="speaking-test__question-text"

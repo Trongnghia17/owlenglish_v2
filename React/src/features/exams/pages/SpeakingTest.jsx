@@ -274,16 +274,29 @@ const SpeakingTest = () => {
       const configuredTimeLimit = sectionData?.time_limit
         ? getSpeakingTimeLimitSeconds(sectionData)
         : getSpeakingTimeLimitSeconds(skillData);
-      const answeredQuestions = answersArray.filter((answer) =>
-        String(answer.answer ?? '').trim() !== ''
-      ).length;
+      const totalQuestions = questionGroups.reduce(
+        (total, group) => total + group.questions.reduce(
+          (sum, question) => sum + (question.questionSpan || 1),
+          0
+        ),
+        0
+      );
+      const questionSpans = new Map(
+        questionGroups.flatMap((group) =>
+          group.questions.map((question) => [question.id, question.questionSpan || 1])
+        )
+      );
+      const answeredQuestions = answersArray.reduce((total, answer) =>
+        total + (String(answer.answer ?? '').trim() !== ''
+          ? (questionSpans.get(answer.local_question_id) || 1)
+          : 0), 0);
       const submitPayload = new FormData();
 
       submitPayload.append('skill_id', skillData?.id || (skillId ? parseInt(skillId, 10) : ''));
       submitPayload.append('section_id', sectionData?.id || (sectionId ? parseInt(sectionId, 10) : ''));
       submitPayload.append('test_id', examData?.id || '');
       submitPayload.append('time_spent', Math.max(0, configuredTimeLimit - timeRemaining));
-      submitPayload.append('total_questions', allQuestionIds.length);
+      submitPayload.append('total_questions', totalQuestions);
       submitPayload.append('answered_questions', answeredQuestions);
       allQuestionIds.forEach((questionId, index) => {
         submitPayload.append(`all_question_ids[${index}]`, questionId);

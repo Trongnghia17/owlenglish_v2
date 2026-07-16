@@ -17,6 +17,7 @@ class ExamQuestion extends Model
         'answer_content',
         'is_correct',
         'point',
+        'question_span',
         'feedback',
         'hint',
         'image',
@@ -29,6 +30,7 @@ class ExamQuestion extends Model
         'is_active' => 'boolean',
         'is_correct' => 'boolean',
         'point' => 'decimal:2',
+        'question_span' => 'integer',
         'metadata' => 'array',
     ];
 

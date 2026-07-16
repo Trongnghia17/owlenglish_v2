@@ -29,6 +29,52 @@ const hasAnswerValue = (value) => {
   return stripHtml(value).trim() !== '';
 };
 
+const getChoiceLetters = (value) => {
+  const values = Array.isArray(value) ? value : [value];
+
+  return values
+    .flatMap((item) => stripHtml(item).split(/[,;]+/))
+    .map((item) => item.trim().toUpperCase())
+    .filter((item) => /^[A-Z]$/.test(item));
+};
+
+const expandResultAnswers = (answers = []) => {
+  let nextQuestionNumber = 1;
+
+  return answers.map((answer) => {
+    const correctLetters = getChoiceLetters(answer.correct_answer);
+    const userLetters = getChoiceLetters(answer.user_answer);
+    const configuredSpan = Number(answer.question_span);
+    const questionSpan = configuredSpan === 2 || configuredSpan === 3 ? configuredSpan : 1;
+    const isChooseMultipleLetters = questionSpan > 1;
+    const startNumber = nextQuestionNumber;
+    const endNumber = startNumber + questionSpan - 1;
+    nextQuestionNumber += questionSpan;
+
+    if (!isChooseMultipleLetters) {
+      return {
+        ...answer,
+        display_key: `${answer.question_id}:${answer.answer_index ?? 'single'}`,
+        question_number: startNumber
+      };
+    }
+
+    const normalizedCorrectLetters = [...new Set(correctLetters)].sort();
+    const normalizedUserLetters = [...new Set(userLetters)].sort();
+    const isFullyCorrect = normalizedCorrectLetters.length === normalizedUserLetters.length
+      && normalizedCorrectLetters.every((letter, index) => letter === normalizedUserLetters[index]);
+
+    return {
+      ...answer,
+      display_key: `${answer.question_id}:${answer.answer_index ?? 'single'}`,
+      question_number: `${startNumber} - ${endNumber}`,
+      user_answer: userLetters.join(', '),
+      correct_answer: correctLetters.join(', '),
+      is_correct: isFullyCorrect
+    };
+  });
+};
+
 export default function TestResult() {
   const { resultId } = useParams();
   const navigate = useNavigate();
@@ -140,6 +186,10 @@ export default function TestResult() {
         answersByPart[part] = [];
       }
       answersByPart[part].push(answer);
+    });
+
+    Object.keys(answersByPart).forEach((part) => {
+      answersByPart[part] = expandResultAnswers(answersByPart[part]);
     });
   }
 
@@ -263,7 +313,7 @@ export default function TestResult() {
                   
                   return (
                     <div 
-                      key={answer.question_id} 
+                      key={answer.display_key || `${answer.question_id}:${answer.answer_index ?? 'single'}`} 
                       className={`test-result__answer-item ${answer.is_correct ? 'correct' : isUnanswered ? 'unanswered' : 'incorrect'}`}
                     >
                       <div className="test-result__answer-number">{questionNumber}</div>

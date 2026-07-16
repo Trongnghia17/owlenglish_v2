@@ -1707,6 +1707,7 @@
   border: 2px solid rgba(0, 0, 0, 0.10);
   border-radius: 16px;
   background: #FFFFFF;
+  margin-bottom: 16px;
 }
 
 .reading-review__mf-card-head {
@@ -1751,9 +1752,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
+  flex: 0 0 auto;
+  min-width: 32px;
+  width: auto;
   height: 32px;
+  padding: 0 8px;
   border-radius: 16px;
   background: #1F2937;
   color: #FFFFFF;
@@ -1995,9 +1998,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
+  flex: 0 0 auto;
+  min-width: 32px;
+  width: auto;
   height: 32px;
+  padding: 0 8px;
   border-radius: 16px;
   background: #1F2937;
   color: #FFFFFF;

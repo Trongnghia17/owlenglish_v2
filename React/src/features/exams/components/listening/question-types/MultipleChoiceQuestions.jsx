@@ -66,7 +66,7 @@ function MultipleChoiceQuestions({ group, answers, onAnswerChange, showTips = tr
         {group.questions.map((question) => {
           const questionOptions = getQuestionAnswerOptions(question, group.optionsWithContent || []);
           const correctAnswerCount = getCorrectAnswerOptionCount(question);
-          const maxSelections = Math.max(correctAnswerCount, instructionAnswerCount);
+          const maxSelections = Math.max(question.questionSpan || 1, correctAnswerCount, instructionAnswerCount);
           const allowsMultipleAnswers = maxSelections > 1;
           const selectedAnswers = getSelectedAnswers(answers[question.id]);
 

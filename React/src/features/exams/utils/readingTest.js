@@ -45,8 +45,7 @@ const MULTI_SLOT_TEXT_QUESTION_TYPES = new Set([
   'table_completion',
   'flow_chart_completion',
   'diagram_label_completion',
-  'summary_completion',
-  'short_answer_questions'
+  'summary_completion'
 ]);
 
 export const isReadingMultipleChoiceGroup = (group) =>
@@ -373,6 +372,9 @@ const getQuestionAnswerSlots = (
 };
 
 const getQuestionNumberSpan = (question) => {
+  const configuredSpan = Number(question?.question_span);
+  if ([1, 2, 3].includes(configuredSpan)) return configuredSpan;
+
   const metadata = parseMetadata(question?.metadata);
   if (!metadata.count_each_correct) return 1;
 
@@ -555,7 +557,7 @@ export const normalizeReadingSection = (
             answerSlot,
             answerIndex
           ) => {
-            const numberSpan = questionType === 'multiple_choice' ? getQuestionNumberSpan(question) : 1;
+            const numberSpan = getQuestionNumberSpan(question);
             const startNumber = questionNumber;
             questionNumber += numberSpan;
 
@@ -597,7 +599,10 @@ export const normalizeReadingSection = (
               ),
 
             metadata:
-              question.metadata
+              question.metadata,
+
+            questionSpan:
+              numberSpan
             });
           }
         );
@@ -615,6 +620,7 @@ export const normalizeReadingSection = (
       const fallbackNumber =
         questions[0]?.number ||
         startQuestionNumber;
+      const lastQuestion = questions[questions.length - 1];
 
       groups.push({
         id: group.id,
@@ -664,11 +670,9 @@ export const normalizeReadingSection = (
           questions[0]?.number ||
           fallbackNumber,
 
-        endNumber:
-          questions[
-            questions.length - 1
-          ]?.number ||
-          fallbackNumber
+        endNumber: lastQuestion
+          ? lastQuestion.number + (lastQuestion.numberSpan || 1) - 1
+          : fallbackNumber
       });
     }
   );

@@ -99,13 +99,27 @@ const getTopicTitle = (section, group, index) => {
   );
 };
 
-const normalizeQuestions = (questions, startNumber) =>
-  questions.map((question, index) => ({
-    ...question,
-    sourceQuestionId: question.sourceQuestionId ?? question.id,
-    number: startNumber + index,
-    displayNumber: index + 1
-  }));
+const normalizeQuestions = (questions, startNumber) => {
+  let nextNumber = startNumber;
+
+  const normalizedQuestions = questions.map((question) => {
+    const configuredSpan = Number(question?.question_span);
+    const questionSpan = [1, 2, 3].includes(configuredSpan) ? configuredSpan : 1;
+    const number = nextNumber;
+    nextNumber += questionSpan;
+
+    return {
+      ...question,
+      sourceQuestionId: question.sourceQuestionId ?? question.id,
+      number,
+      questionSpan,
+      numberLabel: questionSpan > 1 ? `${number} - ${number + questionSpan - 1}` : String(number),
+      displayNumber: number
+    };
+  });
+
+  return { questions: normalizedQuestions, nextNumber };
+};
 
 export const normalizeSpeakingSection = (section, partNumber, startNumber) => {
   const directQuestions = Array.isArray(section?.questions) ? section.questions : [];
@@ -117,7 +131,8 @@ export const normalizeSpeakingSection = (section, partNumber, startNumber) => {
 
   if (sectionGroups.length > 0) {
     sectionGroups.forEach((group, groupIndex) => {
-      const questions = normalizeQuestions(group.questions, nextQuestionNumber);
+      const normalized = normalizeQuestions(group.questions, nextQuestionNumber);
+      const questions = normalized.questions;
 
       groups.push({
         id: group.id ? `group-${group.id}` : `section-${section.id}-group-${groupIndex}`,
@@ -130,14 +145,15 @@ export const normalizeSpeakingSection = (section, partNumber, startNumber) => {
         questions
       });
 
-      nextQuestionNumber += questions.length;
+      nextQuestionNumber = normalized.nextNumber;
     });
 
     return { groups, nextQuestionNumber };
   }
 
   if (directQuestions.length > 0) {
-    const questions = normalizeQuestions(directQuestions, nextQuestionNumber);
+    const normalized = normalizeQuestions(directQuestions, nextQuestionNumber);
+    const questions = normalized.questions;
 
     groups.push({
       id: `section-${section.id}`,
@@ -149,7 +165,7 @@ export const normalizeSpeakingSection = (section, partNumber, startNumber) => {
       questions
     });
 
-    nextQuestionNumber += questions.length;
+    nextQuestionNumber = normalized.nextNumber;
   }
 
   return { groups, nextQuestionNumber };

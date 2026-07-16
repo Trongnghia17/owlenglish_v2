@@ -12,6 +12,12 @@ import {
 const normalizeLetter = (value) =>
   String(value ?? '').trim().toUpperCase().slice(0, 1);
 
+const normalizeLetters = (value) =>
+  stripHtmlToText(value || '')
+    .split(/[\s,;|/]+/)
+    .map(normalizeLetter)
+    .filter((letter) => /^[A-Z]$/.test(letter));
+
 const normalizeText = (value) =>
   stripHtmlToText(value).toLowerCase();
 
@@ -52,11 +58,14 @@ function MatchingSentenceEndingReviewItem({
     );
   };
 
-  const userOption = findOption(userAnswer);
-  const correctOption = findOption(correctAnswer);
-  const userLetter = userOption?.letter || normalizeLetter(userAnswer);
-  const correctLetter = correctOption?.letter || normalizeLetter(correctAnswer);
-  const correctText = stripHtml(correctOption?.content || correctAnswer);
+  const userLetters = normalizeLetters(userAnswer);
+  const correctLetters = normalizeLetters(correctAnswer);
+  const userLetter = userLetters.join(', ');
+  const correctLetter = correctLetters.join(', ');
+  const correctText = correctLetters
+    .map((letter) => stripHtml(findOption(letter)?.content || ''))
+    .filter(Boolean)
+    .join(' / ');
   const stateClass = isUnanswered ? 'is-unanswered' : isCorrect ? 'is-correct' : 'is-incorrect';
   const explanation = getQuestionExplanation(question);
   const locateText = getQuestionLocateText(question);
@@ -70,7 +79,7 @@ function MatchingSentenceEndingReviewItem({
   return (
     <div className={`reading-review__mse-row ${stateClass} ${isExpanded ? 'is-expanded' : ''} ${isActive ? 'is-active' : ''}`}>
       <div className="reading-review__mse-question-line">
-        <span className="reading-review__mse-question-number">{question.number}</span>
+        <span className="reading-review__mse-question-number">{question.numberLabel || question.number}</span>
         <div className="reading-review__mse-dropzone">
           <div className={`reading-review__mse-answer-box ${stateClass}`}>
             {userLetter || ''}

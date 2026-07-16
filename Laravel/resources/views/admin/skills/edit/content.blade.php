@@ -1091,6 +1091,26 @@
                                                                                             </div>
                                                                                         </div>
 
+                                                                                        @if (in_array($skill->skill_type, ['reading', 'listening'], true))
+                                                                                            <div class="mb-3">
+                                                                                                <label class="form-label small fw-semibold">Số câu / kiểu chọn</label>
+                                                                                                <select
+                                                                                                    class="form-select form-select-sm question-span-select"
+                                                                                                    name="sections[{{ $sectionIndex }}][groups][{{ $groupIndex }}][questions][{{ $qIndex }}][question_span]">
+                                                                                                    @php
+                                                                                                        $selectedQuestionSpan = (int) old(
+                                                                                                            'sections.' . $sectionIndex . '.groups.' . $groupIndex . '.questions.' . $qIndex . '.question_span',
+                                                                                                            $question->question_span ?? 1,
+                                                                                                        );
+                                                                                                    @endphp
+                                                                                                    <option value="1" {{ $selectedQuestionSpan === 1 ? 'selected' : '' }}>Mặc định — 1 câu / 1 điểm</option>
+                                                                                                    <option value="2" {{ $selectedQuestionSpan === 2 ? 'selected' : '' }}>Choose TWO Letters — 2 câu / 2 điểm</option>
+                                                                                                    <option value="3" {{ $selectedQuestionSpan === 3 ? 'selected' : '' }}>Choose THREE Letters — 3 câu / 3 điểm</option>
+                                                                                                </select>
+                                                                                                <small class="form-text text-muted">Số câu phía admin và màn làm bài sẽ tự động cộng dồn.</small>
+                                                                                            </div>
+                                                                                        @endif
+
                                                                                         <div class="mb-3 question-options-section"
                                                                                             style="display: {{ $selectedQuestionType === 'multiple_choice' ? 'block' : 'none' }};">
                                                                                             <div class="form-check mb-2">

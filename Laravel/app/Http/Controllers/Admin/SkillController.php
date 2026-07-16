@@ -166,7 +166,7 @@ class SkillController extends Controller
 
         $skill = ExamSkill::create($validated);
 
-        return redirect()->route('admin.skills.index')
+        return redirect()->route('admin.skills.edit', $skill)
             ->with('success', 'Skill đã được tạo thành công!');
     }
 
@@ -295,6 +295,7 @@ class SkillController extends Controller
             'sections.*.groups.*.questions.*.answer_label' => 'nullable|string',
             'sections.*.groups.*.questions.*.feedback' => 'nullable|string',
             'sections.*.groups.*.questions.*.point' => 'nullable|numeric|min:0',
+            'sections.*.groups.*.questions.*.question_span' => 'nullable|integer|in:1,2,3',
             'sections.*.groups.*.questions.*.question_type' => 'nullable|string',
             'sections.*.groups.*.questions.*.allow_multiple_selection' => 'nullable|boolean',
             'sections.*.groups.*.questions.*.count_each_correct' => 'nullable|boolean',
@@ -565,6 +566,13 @@ class SkillController extends Controller
             }
             if (array_key_exists('point', $questionData)) {
                 $questionInfo['point'] = $questionData['point'];
+            }
+            if (array_key_exists('question_span', $questionData)) {
+                $questionInfo['question_span'] = (int) $questionData['question_span'];
+
+                if ($questionInfo['question_span'] > 1) {
+                    $questionInfo['point'] = $questionInfo['question_span'];
+                }
             }
 
             if ($questionId) {

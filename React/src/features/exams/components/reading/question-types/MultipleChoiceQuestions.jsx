@@ -39,7 +39,7 @@ function MultipleChoiceQuestions({ group, answers, onAnswerChange }) {
       <div className="reading-test__mc-questions">
         {group.questions.map((question) => {
           const questionOptions = getQuestionAnswerOptions(question, group.optionsWithContent || []);
-          const maxSelections = Math.max(instructionAnswerCount, 1);
+          const maxSelections = Math.max(question.questionSpan || 1, instructionAnswerCount, 1);
           const allowsMultipleAnswers = maxSelections > 1;
           const selectedAnswers = getSelectedAnswers(answers[question.id]);
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import logo from '@/assets/images/logo.png';
 import closeIcon from '@/assets/images/nutx.svg';
 import clockIcon from '@/assets/images/Vector_oclock.svg';
+import dowload from '@/assets/images/dowload.svg';
 import {
   SPEAKING_CRITERIA_ITEMS,
   parseSpeakingFeedback
@@ -725,13 +726,17 @@ const SpeakingSummaryCard = ({ feedback, parts, result }) => {
 
         <div className="writing-feedback__summary-divider" />
         <p className="writing-feedback__summary-message">{APPRECIATION_TEXT}</p>
-        <button
+        <div className="writing-feedback__summary-actions">
+          
+          <button
           type="button"
           className="writing-feedback__summary-download"
           onClick={() => downloadTextReport(reportLines, getReportFileName(result))}
         >
+          <img className='writing-feedback__summary-download-icon' src={dowload} alt="tải xuống" />
           Tải xuống bài làm
         </button>
+        </div>
       </div>
     </section>
   );
@@ -948,8 +953,6 @@ const SpeakingFeedbackResult = ({ result }) => {
       </header>
 
       <main className="writing-feedback__main">
-        <h1 className="speaking-feedback__page-title">Kết quả làm bài speaking</h1>
-
         <SpeakingSummaryCard feedback={feedback} parts={displayParts} result={result} />
 
         {displayParts.map((part, index) => (

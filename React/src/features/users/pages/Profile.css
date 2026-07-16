@@ -206,7 +206,7 @@
     margin-right: 10px;
 }
 .modal-edit-user .ant-btn-default:hover span{
-    color: rgba(4, 92, 206, 1);
+    color: #6920E0;
 }
 .modal-edit-user .ant-btn-default:hover {
     background-color: rgba(245, 247, 248, 1) !important;
@@ -218,7 +218,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    background-color: rgba(4, 92, 206, 1) !important;
+    background-color: #6920E0 !important;
     color: #fff;
     font-size: 13px;
     font-weight: 600;

@@ -23,7 +23,7 @@
   justify-content: center;
   padding: 8px;
   background: transparent;
-  border: none;
+  border: 1px solid #E5E7EB;
   cursor: pointer;
   color: #6B7280;
   border-radius: 8px;

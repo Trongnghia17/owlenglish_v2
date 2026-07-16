@@ -59,6 +59,11 @@
                         <form action="{{ route('admin.skills.store') }}" method="POST" id="skillForm" enctype="multipart/form-data">
                             @csrf
 
+                            <div class="alert alert-info">
+                                Sau khi tạo Quiz, hệ thống sẽ chuyển sang màn hình Question Builder để thêm Section,
+                                Question và chọn Mặc định / Choose TWO / Choose THREE cho Reading hoặc Listening.
+                            </div>
+
                             <!-- Name -->
                             <div class="mb-3">
                                 <label for="name" class="form-label">Quiz Title <span class="text-danger">*</span></label>

@@ -29,7 +29,7 @@ function MultipleChoiceReviewItem({ group, question, userAnswers, expandedExplan
     <div className={`reading-review__mc-question-block ${isUnanswered ? 'is-unanswered' : isCorrect ? 'is-correct' : 'is-incorrect'} ${isExpanded ? 'is-expanded' : ''} ${isActive ? 'is-active' : ''}`}>
       <div className="reading-review__mc-question-head">
         <div className="reading-review__mc-number-row">
-          <span className="reading-review__mc-number">{question.number}</span>
+          <span className="reading-review__mc-number">{question.numberLabel || question.number}</span>
         </div>
         <div className="reading-review__mc-question-text" dangerouslySetInnerHTML={{ __html: question.content || '' }} />
       </div>

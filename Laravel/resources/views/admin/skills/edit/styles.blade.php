@@ -240,6 +240,20 @@
             content: 'Bấm để tải editor';
         }
 
+        .shared-matching-mode .question-item > .question-content > .answers-list-section {
+            display: none;
+        }
+
+        .shared-matching-option-row .shared-matching-letter {
+            min-width: 2rem;
+            padding: 0.55rem 0.6rem;
+            font-size: 0.85rem;
+        }
+
+        .shared-matching-builder .card-body {
+            background: #f8fbff;
+        }
+
         @media (max-width: 991.98px) {
             .quiz-navigation-col {
                 position: static;

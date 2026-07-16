@@ -184,7 +184,7 @@
 
 .reading-review__mc-detail-button {
   display: inline-flex;
-  flex: 0 0 130px;
+  /* flex: 0 0 130px; */
   align-items: center;
   justify-content: center;
   width: 130px;
