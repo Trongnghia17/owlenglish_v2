@@ -7,6 +7,9 @@
     <meta name="author" content="Codescandy">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="ckeditor-upload-url" content="{{ route('admin.upload.image') }}">
+    @if (config('services.ckeditor.license_key'))
+        <meta name="ckeditor-license-key" content="{{ config('services.ckeditor.license_key') }}">
+    @endif
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-M8S4MT3EYG"></script>
     <meta name="robots" content="noindex, nofollow" />
     <script>

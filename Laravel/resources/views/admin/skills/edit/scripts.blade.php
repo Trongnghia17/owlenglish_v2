@@ -948,17 +948,20 @@
 
                         return window.ClassicEditor
                             .create(editorDiv, window.adminEditorConfig ? window.adminEditorConfig() : {
-                                removePlugins: ['Title', 'MediaEmbed', 'MediaEmbedToolbar'],
+                                licenseKey: 'GPL',
+                                removePlugins: ['Title'],
+                                menuBar: { isVisible: true },
                                 toolbar: {
+                                    shouldNotGroupWhenFull: true,
                                     items: [
-                                        'undo', 'redo', 'removeFormat', '|',
-                                        'bold', 'italic', 'underline', 'strikeThrough',
-                                        '|',
-                                        'link', 'highlight', 'code', 'codeBlock', 'blockQuote',
-                                        'superscript', 'subscript', 'specialCharacters', '|',
-                                        'alignment', 'indent', 'outdent', 'pageBreak', '|',
-                                        'bulletedList', 'numberedList', 'todoList', '|',
-                                        'imageUpload', 'insertTable', 'horizontalLine', 'MathType', 'ChemType'
+                                        'undo', 'redo', '|',
+                                        'heading', 'fontSize', 'fontFamily', '|',
+                                        'bold', 'italic', 'underline', 'strikethrough', '|',
+                                        'fontColor', 'fontBackgroundColor', 'highlight', '|',
+                                        'link', 'insertImage', 'insertTable', '|',
+                                        'alignment', 'bulletedList', 'numberedList', 'todoList',
+                                        'outdent', 'indent', '|',
+                                        'removeFormat', 'sourceEditing', 'showBlocks', 'fullscreen'
                                     ]
                                 },
                                 title: { placeholder: '' }
@@ -966,6 +969,10 @@
                             .then(editor => {
                                 if (window.hideAdminEditorToolbarItems) {
                                     window.hideAdminEditorToolbarItems(editor.ui.view.element || document);
+                                }
+
+                                if (window.attachAdminEditorWordCount) {
+                                    window.attachAdminEditorWordCount(editor);
                                 }
 
                                 if (initialData) {
