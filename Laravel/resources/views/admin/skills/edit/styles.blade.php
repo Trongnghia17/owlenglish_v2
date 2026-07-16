@@ -12,27 +12,134 @@
             min-height: 100px;
         }
 
-        .ck-editor__editable h1.ck-placeholder[data-placeholder="Type your title"],
-        .ck-heading-dropdown,
-        .ck-font-size-dropdown,
-        .ck-font-family-dropdown,
-        .ck-toolbar [aria-label="Choose heading"],
-        .ck-toolbar [aria-label="Heading"],
-        .ck-toolbar [aria-label="Font Size"],
-        .ck-toolbar [aria-label="Font Family"],
-        .ck-toolbar [aria-label="Font Color"],
-        .ck-toolbar [aria-label="Font Background Color"],
-        .ql-header {
+        .ck-editor__editable h1.ck-placeholder[data-placeholder="Type your title"] {
             display: none !important;
         }
 
-        .ck-toolbar .ck-dropdown:has([aria-label="Choose heading"]),
-        .ck-toolbar .ck-dropdown:has([aria-label="Heading"]),
-        .ck-toolbar .ck-dropdown:has([aria-label="Font Size"]),
-        .ck-toolbar .ck-dropdown:has([aria-label="Font Family"]),
-        .ck-toolbar .ck-dropdown:has([aria-label="Font Color"]),
-        .ck-toolbar .ck-dropdown:has([aria-label="Font Background Color"]) {
-            display: none !important;
+        :root {
+            --ck-content-font-family: Lato, Arial, Helvetica, sans-serif;
+        }
+
+        .quiz-navigation-col,
+        .col-lg-9,
+        #sections-builder,
+        #sectionsContainer,
+        #sectionsContainer .section-item,
+        #sectionsContainer .question-group-item,
+        #sectionsContainer .question-item,
+        #sectionsContainer .direct-question-item {
+            min-width: 0;
+        }
+
+        .ck.ck-editor {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        .ck.ck-toolbar,
+        .ck.ck-toolbar > .ck-toolbar__items {
+            flex-wrap: wrap !important;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        .ck.ck-toolbar {
+            overflow: visible;
+            row-gap: 4px;
+        }
+
+        .ck.ck-toolbar > .ck-toolbar__items {
+            overflow: visible;
+            row-gap: 4px;
+            white-space: normal;
+        }
+
+        .ck.ck-toolbar .ck-button,
+        .ck.ck-toolbar .ck-dropdown__button,
+        .ck.ck-toolbar .ck-toolbar__separator {
+            flex: 0 0 auto;
+        }
+
+        .ck.ck-toolbar .ck-dropdown__button .ck-button__label {
+            max-width: 9rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ck.ck-toolbar .ck-toolbar__grouped-dropdown .ck-dropdown__panel {
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+        }
+
+        .ck.ck-toolbar .ck-toolbar__grouped-dropdown .ck-toolbar {
+            flex-wrap: wrap;
+            max-width: min(520px, calc(100vw - 32px));
+        }
+
+        .ck.ck-editor__editable_inline {
+            min-height: 140px;
+            max-width: 100%;
+            overflow-x: auto;
+            font-family: var(--ck-content-font-family);
+            color: #1f2937;
+        }
+
+        .ck.ck-editor__main,
+        .ck.ck-editor__editable,
+        .ck-content {
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        .ck-content h1,
+        .ck-content h2,
+        .ck-content h3,
+        .ck-content h4,
+        .ck-content h5,
+        .ck-content h6 {
+            color: #111827;
+            font-weight: 700;
+        }
+
+        .ck-content table {
+            width: 100%;
+            max-width: 100%;
+            table-layout: auto;
+        }
+
+        .ck-content img,
+        .ck-content figure,
+        .ck-content iframe,
+        .ck-content video {
+            max-width: 100%;
+        }
+
+        .ck-content pre,
+        .ck-content code {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .ck-content * {
+            overflow-wrap: break-word;
+        }
+
+        .admin-editor-word-count {
+            border: 1px solid var(--ck-color-base-border, #ccced1);
+            border-top: 0;
+            border-radius: 0 0 2px 2px;
+            background: #fff;
+            color: var(--ck-color-text, #333);
+            font-size: 12px;
+        }
+
+        .admin-editor-word-count .ck-word-count {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 4px 8px;
         }
 
         .skill-specific-field {
@@ -94,6 +201,7 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            max-width: 100%;
         }
 
         #sections-builder .sections-builder-sticky-header {
@@ -105,6 +213,7 @@
             flex: 1 1 auto;
             min-height: 0;
             overflow-y: auto;
+            overflow-x: hidden;
             overscroll-behavior: contain;
         }
 
