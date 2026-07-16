@@ -39,7 +39,11 @@ class ImageUploadController extends Controller
         return response()->json([
             'success' => true,
             'uploaded' => true,
-            'url' => $url
+            'url' => $url,
+            'default' => $url,
+            'urls' => [
+                'default' => $url,
+            ],
         ]);
     }
 }
