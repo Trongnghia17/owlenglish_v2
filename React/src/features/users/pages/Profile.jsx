@@ -7,7 +7,7 @@ import icon_edit_avatar from '@/assets/images/icon_edit_avatar.svg';
 import next_right from '@/assets/images/next-right.svg';
 import moment from 'moment';
 import './Profile.css';
-import { updateProfile } from '../api/users.api';
+import { updateProfile, sendContactOtp, verifyContactOtp } from '../api/users.api';
 const VITE_API_LARAVEL_SERVER = import.meta.env.VITE_API_BASE_URL;
 import { toast } from "react-toastify";
 import dayjs from 'dayjs';
@@ -16,6 +16,7 @@ export default function Profile() {
   const { user, setUser } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [contactModal, setContactModal] = useState({ open: false, type: 'email', value: '', otp: '', sent: false });
   const [form, setForm] = useState({
     avatar: null,
     name: '',
@@ -24,6 +25,11 @@ export default function Profile() {
     phone: '',
   });
   const avatarInputRef = useRef(null);
+  const avatarSrc = user?.avatar_url
+    ? (/^https?:\/\//i.test(user.avatar_url)
+      ? user.avatar_url
+      : `${VITE_API_LARAVEL_SERVER}/storage/${user.avatar_url}`)
+    : avatar_default;
 
   useEffect(() => {
     if (user) {
@@ -46,6 +52,14 @@ export default function Profile() {
   const onEdit = (field) => {
     if (field === 'avatar') {
       avatarInputRef.current?.click();
+    } else if (field === 'email' || field === 'phone') {
+      setContactModal({
+        open: true,
+        type: field,
+        value: user?.[field] || '',
+        otp: '',
+        sent: false,
+      });
     } else {
       openModal();
     }
@@ -64,23 +78,49 @@ export default function Profile() {
 
       fd.append("name", form.name ?? "");
       fd.append("birthday", form.birthday ? form.birthday.format("YYYY-MM-DD") : "");
-      fd.append("email", form.email ?? "");
-      fd.append("phone", form.phone ?? "");
       const result = await updateProfile(fd);
       setUser(result.user);
       toast.success("Lưu thông tin thành công");
       closeModal();
 
     } catch (err) {
-      toast.error("Lưu thông tin thất bại");
+      toast.error(err?.response?.data?.message || "Lưu thông tin thất bại");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleContactSubmit = async () => {
+    const value = contactModal.value.trim();
+    if (!value) {
+      toast.error(contactModal.type === 'email' ? 'Vui lòng nhập email' : 'Vui lòng nhập số điện thoại');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (!contactModal.sent) {
+        const result = await sendContactOtp(contactModal.type, value);
+        setContactModal(prev => ({ ...prev, value, sent: true }));
+        toast.success(result.message);
+      } else {
+        const result = await verifyContactOtp(contactModal.type, value, contactModal.otp.trim());
+        setUser(result.user);
+        setContactModal(prev => ({ ...prev, open: false }));
+        toast.success(result.message);
+      }
+    } catch (err) {
+      const errors = err?.response?.data?.errors;
+      const message = errors ? Object.values(errors).flat()[0] : err?.response?.data?.message;
+      toast.error(message || 'Không thể cập nhật thông tin đăng nhập');
     } finally {
       setLoading(false);
     }
   };
 
 
-  const onChangePassword = () => console.log('change password');
-  const onDeleteAccount = () => console.log('delete account');
+  const onChangePassword = () => toast.info('Vui lòng dùng chức năng Quên mật khẩu để đặt mật khẩu mới');
+  const onDeleteAccount = () => toast.info('Vui lòng liên hệ quản trị viên để yêu cầu xóa tài khoản');
 
   return (
     <div className="profile-page">
@@ -106,8 +146,8 @@ export default function Profile() {
               <div className="row-value">
                 {field === 'avatar' ? (
                   <div className="avatar-cell">
-                    <img src={user?.avatar_url ? (VITE_API_LARAVEL_SERVER + '/storage/' + user.avatar_url) : avatar_default} />
-                    <div class="avatar-overlay"></div>
+                    <img src={avatarSrc} alt="Ảnh đại diện" />
+                    <div className="avatar-overlay"></div>
                     <div className='avatar-cell-edit-icon'>
                       <img src={icon_edit_avatar} alt="" />
                     </div>
@@ -164,14 +204,6 @@ export default function Profile() {
           <Input value={form.name} placeholder='Họ và tên' onChange={e => handleChange('name', e.target.value)} />
         </div>
 
-        <div style={{ marginBottom: 16 }}>
-          <Input value={form.email} placeholder='Email của bạn' onChange={e => handleChange('email', e.target.value)} />
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <Input value={form.phone} placeholder='Số điện thoại' onChange={e => handleChange('phone', e.target.value)} />
-        </div>
-
         <div
           style={{ marginBottom: 16 }}
           onWheel={(e) => e.preventDefault()}
@@ -182,10 +214,41 @@ export default function Profile() {
             onChange={(date) => handleChange('birthday', date)}
             style={{ width: '100%' }}
             inputReadOnly
+            disabledDate={(current) => current && current > dayjs().endOf('day')}
           />
         </div>
 
 
+      </Modal>
+
+      <Modal
+        title={contactModal.type === 'email' ? 'Thay đổi email' : 'Thay đổi số điện thoại Zalo'}
+        open={contactModal.open}
+        onCancel={() => setContactModal(prev => ({ ...prev, open: false }))}
+        onOk={handleContactSubmit}
+        confirmLoading={loading}
+        okText={contactModal.sent ? 'Xác minh' : 'Gửi OTP'}
+        cancelText="Hủy"
+        className="modal-edit-user"
+      >
+        <div style={{ marginBottom: 16, marginTop: 20 }}>
+          <Input
+            type={contactModal.type === 'email' ? 'email' : 'tel'}
+            value={contactModal.value}
+            disabled={contactModal.sent}
+            placeholder={contactModal.type === 'email' ? 'Email mới' : 'Số điện thoại mới'}
+            onChange={e => setContactModal(prev => ({ ...prev, value: e.target.value }))}
+          />
+        </div>
+        {contactModal.sent && (
+          <Input
+            value={contactModal.otp}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="Nhập mã OTP gồm 6 chữ số"
+            onChange={e => setContactModal(prev => ({ ...prev, otp: e.target.value.replace(/\D/g, '') }))}
+          />
+        )}
       </Modal>
 
       <input

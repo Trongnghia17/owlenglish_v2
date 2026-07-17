@@ -686,8 +686,8 @@
 .writing-feedback__accordion-icon {
   width: 10px;
   height: 10px;
-  border-right: 2px solid #045cce;
-  border-bottom: 2px solid #045cce;
+  border-right: 2px solid #6920E0;
+  border-bottom: 2px solid #6920E0;
   transform: rotate(45deg);
   transition: transform 0.2s ease;
 }

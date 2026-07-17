@@ -4,12 +4,15 @@ import { toast } from "react-toastify";
 import api from "@/lib/axios";
 import logo_otp from "../../../assets/images/logo-otp.png";
 import icon_otp from "../../../assets/images/icon-otp.png";
+import passwordimg from "../../../assets/images/password.svg";
 import ButtonLoading from "../../../components/common/ButtonLoading";
 import "./Login.css";
 
 export default function ForgotPassword() {
   const nav = useNavigate();
   const [account, setAccount] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [loading, setLoading] = useState(false);
 
   const isEmail = (value) => /\S+@\S+\.\S+/.test(value);
@@ -18,6 +21,16 @@ export default function ForgotPassword() {
   const handleSendOtp = async () => {
     if (!account.trim()) {
       toast.error("Vui lòng nhập email hoặc số điện thoại");
+      return;
+    }
+
+    if (password.length < 6) {
+      toast.error("Mật khẩu mới phải có ít nhất 6 ký tự");
+      return;
+    }
+
+    if (password !== passwordConfirmation) {
+      toast.error("Mật khẩu xác nhận không khớp");
       return;
     }
 
@@ -61,6 +74,8 @@ export default function ForgotPassword() {
           email: isEmail(account) ? account : null,
           phone: isPhone(account) ? account : null,
           purpose: "reset_password",
+          password,
+          passwordConfirmation,
         },
       });
     } catch (error) {
@@ -94,6 +109,28 @@ export default function ForgotPassword() {
               onChange={(e) => setAccount(e.target.value)}
             />
             <img className="key-logo-input" src={icon_otp} alt="account" />
+          </div>
+
+          <div className="login-input-container">
+            <input
+              className="login-input"
+              type="password"
+              placeholder="Mật khẩu mới"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <img className="key-logo-input" src={passwordimg} alt="mật khẩu mới" />
+          </div>
+
+          <div className="login-input-container">
+            <input
+              className="login-input"
+              type="password"
+              placeholder="Xác nhận mật khẩu mới"
+              value={passwordConfirmation}
+              onChange={(e) => setPasswordConfirmation(e.target.value)}
+            />
+            <img className="key-logo-input" src={passwordimg} alt="xác nhận mật khẩu" />
           </div>
 
           <div className="otp-action-group">

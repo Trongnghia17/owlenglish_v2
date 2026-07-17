@@ -113,13 +113,13 @@
 
 
 .exam-collection-library__pagination-wrapper .page-btn:hover:not(:disabled) {
-    border-color: #045CCE;
-    color: #045CCE;
+    border-color: #6920E0;
+    color: #6920E0;
 }
 
 .exam-collection-library__pagination-wrapper .page-btn.active {
-    border-color: #045CCE;
-    color: #045CCE;
+    border-color: #6920E0;
+    color: #6920E0;
     font-weight: 500;
 }
 
@@ -132,3 +132,39 @@
   padding: 0 4px;
   color: #999;
 } */
+
+/* Keep collection filters visible while the exam cards keep scrolling. */
+@media (min-width: 769px) {
+    .exam-package-container { align-items: flex-start; }
+
+    .exam-package-container .exam-collection-library__sidebar {
+        position: sticky;
+        top: 150px;
+        align-self: flex-start;
+        max-height: calc(100vh - 170px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(105, 32, 224, 0.35) transparent;
+    }
+
+    .exam-package-container .exam-collection-library__sidebar::-webkit-scrollbar { width: 6px; }
+    .exam-package-container .exam-collection-library__sidebar::-webkit-scrollbar-thumb {
+        background: rgba(105, 32, 224, 0.35);
+        border-radius: 999px;
+    }
+}
+
+@media (max-width: 768px) {
+    .exam-package-container { flex-direction: column; }
+    .exam-package-container .exam-collection-library__sidebar {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        max-height: 320px;
+        margin-bottom: 18px;
+        padding-right: 0;
+        overflow-y: auto;
+    }
+    .exam-package-container .online-exam-library__right { width: 100%; }
+}

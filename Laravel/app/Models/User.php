@@ -26,6 +26,8 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'avatar_url',
+        'birthday',
         'email',
         'phone',
         'password',
@@ -56,6 +58,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
+            'birthday' => 'date:Y-m-d',
             'password' => 'hashed',
             'is_active' => 'boolean',
             'role_id' => 'integer',

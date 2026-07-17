@@ -37,7 +37,7 @@
   border-radius: 8px;
   padding: 24px 32px;
   margin-bottom: 24px;
-  border-left: 4px solid #045CCE;
+  border-left: 4px solid #6920E0;
 }
 
 .listening-test__part-title h2 {
@@ -114,7 +114,7 @@
 }
 
 .listening-test__audio-play-button:hover {
-  background: #045CCE;
+  background: #6920E0;
 }
 
 .listening-test__audio-progress-marker {
@@ -209,7 +209,7 @@
   padding: 12px 16px;
   background: #EFF6FF;
   border-radius: 8px;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 15px;
   font-weight: 600;
   display: inline-block;
@@ -258,7 +258,7 @@
 .listening-test__question-header-text {
   font-size: 15px;
   font-weight: 600;
-  color: #045CCE;
+  color: #6920E0;
   line-height: 1.6;
 }
 
@@ -338,12 +338,12 @@
 }
 
 .listening-test__option:hover {
-  border-color: #045CCE;
+  border-color: #6920E0;
   background: #F9FAFB;
 }
 
 .listening-test__option.selected {
-  border-color: #045CCE;
+  border-color: #6920E0;
 }
 
 .listening-test__option input[type="radio"] {
@@ -351,7 +351,7 @@
   height: 20px;
   margin: 0;
   cursor: pointer;
-  accent-color: #045CCE;
+  accent-color: #6920E0;
 }
 
 .listening-test__option-text {
@@ -363,7 +363,7 @@
 }
 
 .listening-test__option.selected .listening-test__option-text {
-  /*color: #045CCE;*/
+  /*color: #6920E0;*/
   /*font-weight: 600;*/
 }
 
@@ -398,7 +398,7 @@
 
 .listening-test__text-input:focus {
   outline: none;
-  border-color: #045CCE;
+  border-color: #6920E0;
   background: #F9FAFB;
   box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
@@ -643,7 +643,7 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 24px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--matching .listening-test__group-header {
@@ -652,11 +652,11 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 12px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--multiple-choice .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 700;
   line-height: normal;
@@ -665,7 +665,7 @@
 }
 
 .listening-test__question-group--matching .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 700;
   line-height: normal;
@@ -676,7 +676,7 @@
 .listening-test__question-group--multiple-choice .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -687,7 +687,7 @@
 .listening-test__question-group--matching .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 14px;
   font-weight: 400;
   line-height: normal;
@@ -705,11 +705,11 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 12px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--short-answer .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 700;
   line-height: normal;
@@ -720,7 +720,7 @@
 .listening-test__question-group--short-answer .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -738,11 +738,11 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 12px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--sentence-completion .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 700;
   line-height: normal;
@@ -753,7 +753,7 @@
 .listening-test__question-group--sentence-completion .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -767,11 +767,11 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 12px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--summary-completion .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 700;
   line-height: normal;
@@ -782,7 +782,7 @@
 .listening-test__question-group--summary-completion .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -800,11 +800,11 @@
   background: rgba(4, 92, 206, 0.07);
   margin: 16px 0 12px;
   padding: 16px;
-  color: #045CCE;
+  color: #6920E0;
 }
 
 .listening-test__question-group--flow-chart .listening-test__group-header h3 {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 14px;
   font-weight: 700;
   line-height: normal;
@@ -815,7 +815,7 @@
 .listening-test__question-group--flow-chart .listening-test__group-instructions {
   background: transparent;
   border: 0;
-  color: #045CCE;
+  color: #6920E0;
   font-size: 14px;
   font-weight: 400;
   line-height: normal;
@@ -990,8 +990,8 @@
 
 .listening-test__short-answer-input:focus {
   outline: none;
-  border-bottom-color: #045CCE;
-  color: #045CCE;
+  border-bottom-color: #6920E0;
+  color: #6920E0;
 }
 
 .listening-test__matching-layout {
@@ -1555,7 +1555,7 @@
 }
 
 .listening-test__inline-input::placeholder {
-  color: #045CCE;
+  color: #6920E0;
   font-weight: 600;
   font-size: 0.9em;
 }
@@ -1620,7 +1620,7 @@
 
 .listening-test__answer-input:focus {
   outline: none;
-  border-color: #045CCE;
+  border-color: #6920E0;
   background: #F9FAFB;
   box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
@@ -1846,7 +1846,7 @@
 
 .listening-test__inline-input--sentence:focus {
   outline: none;
-  border-bottom-color: #045CCE;
+  border-bottom-color: #6920E0;
   background: transparent;
 }
 
@@ -2351,7 +2351,7 @@
 .listening-test__map-instructions {
   border-radius: 5px;
   background: rgba(4, 92, 206, 0.07);
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -2578,7 +2578,7 @@
 .listening-test__form-instructions {
   border-radius: 5px;
   background: rgba(4, 92, 206, 0.07);
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 500;
   line-height: 1.25;
@@ -2926,7 +2926,7 @@
 .listening-test__table-instructions {
   border-radius: 5px;
   background: rgba(4, 92, 206, 0.07);
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 400;
   line-height: normal;
@@ -3232,7 +3232,7 @@
 .listening-test__note-instructions {
   border-radius: 5px;
   background: rgba(4, 92, 206, 0.07);
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   font-weight: 500;
   line-height: 1.25;

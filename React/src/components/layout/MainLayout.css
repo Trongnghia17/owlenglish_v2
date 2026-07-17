@@ -22,14 +22,46 @@
   display: flex;
   width: 100%;
   justify-content: center;
-  width: 100%;
 }
 
-.full-width-user .main-content__inner{
+.main-content--home {
+  padding: 0;
+  display: block;
+}
+
+.main-content__inner--home {
+  width: 100%;
+  max-width: none;
+}
+
+.main-content--exam{
   width: 70%;
 }
-.with-sidebar-user .main-content__inner {
-  width: 85%;
+.main-content--account {
+  padding: 28px 24px 48px;
+}
+
+.main-content__inner--exam {
+  width: min(1280px, 100%);
+}
+
+.main-content__inner--account,
+.main-content__inner--default {
+  width: min(1180px, 100%);
+}
+
+@media (max-width: 900px) {
+  .main-content--exam,
+  .main-content--account,
+  .main-content--default {
+    padding: 20px 16px 36px;
+  }
+
+  .main-content__inner--exam,
+  .main-content__inner--account,
+  .main-content__inner--default {
+    width: 100%;
+  }
 }
 
 .main-footer {

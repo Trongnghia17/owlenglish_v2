@@ -202,11 +202,11 @@
 .test-layout__font-option.active {
     background: #EFF6FF;
     border-color: #3B82F6;
-    color: #045CCE;
+    color: #6920E0;
 }
 
 .test-layout__check-icon {
-    color: #045CCE;
+    color: #6920E0;
 }
 
 .test-layout__font-dropdown-close {
@@ -366,7 +366,7 @@
 .test-layout__part-tab.active {
     background: #EFF6FF;
     border-color: #3B82F6;
-    color: #045CCE;
+    color: #6920E0;
     font-weight: 600;
 }
 
@@ -401,8 +401,8 @@
 
 .test-layout__question-number-item.answered {
     background: white;
-    border-color: #045CCE;
-    color: #045CCE;
+    border-color: #6920E0;
+    color: #6920E0;
     font-weight: 600;
 }
 
@@ -634,7 +634,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 
 .test-layout__notes-sidebar-item.editing {
     background: #EBF4FF;
-    border-left: 3px solid #045CCE;
+    border-left: 3px solid #6920E0;
 }
 
 .test-layout__notes-item-header {
@@ -685,7 +685,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 }
 
 .test-layout__notes-item-title {
-    color: var(--Main-color-Primary-4, #045CCE);
+    color: var(--Main-color-Primary-4, #6920E0);
     font-size: 15px;
     font-style: normal;
     font-weight: 500;
@@ -765,7 +765,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 
 .test-layout__notes-form-input:focus {
     outline: none;
-    border-color: #045CCE;
+    border-color: #6920E0;
     box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
 
@@ -785,7 +785,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 
 .test-layout__notes-form-textarea:focus {
     outline: none;
-    border-color: #045CCE;
+    border-color: #6920E0;
     box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
 
@@ -814,7 +814,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 .test-layout__notes-form-save {
     flex: 1;
     padding: 8px 14px;
-    background: #045CCE;
+    background: #6920E0;
     color: white;
     border: none;
     border-radius: 6px;
@@ -973,7 +973,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 
 .test-layout__note-popup-input:focus {
     outline: none;
-    border-color: #045CCE;
+    border-color: #6920E0;
     box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
 
@@ -996,7 +996,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 
 .test-layout__note-popup-textarea:focus {
     outline: none;
-    border-color: #045CCE;
+    border-color: #6920E0;
     box-shadow: 0 0 0 3px rgba(4, 92, 206, 0.1);
 }
 
@@ -1031,7 +1031,7 @@ background: var(--Mine-Shaft-50, #F8F8F8);
 }
 
 .test-layout__note-popup-btn--primary {
-    background: #045CCE;
+    background: #6920E0;
     color: #FFFFFF;
 }
 

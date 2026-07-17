@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getSectionFilters, getFilters, getCollections } from '../api/exams.api';
 import './OnlineExamLibrary.css';
@@ -19,6 +19,55 @@ import Map from '@/assets/images/Map.svg';
 import Process from '@/assets/images/Process.svg';
 import Arrow from '@/assets/images/arrow_tim.svg';
 import img_default from '@/assets/images/img_default.png';
+
+function RoundedSelect({ value, options, onChange, ariaLabel }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const selectedOption = options.find(option => String(option.value) === String(value)) || options[0];
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} className={`online-exam-library__custom-select${open ? ' is-open' : ''}`}>
+      <button type="button" className="online-exam-library__custom-select-trigger"
+        aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen(current => !current)}>
+        <span>{selectedOption?.label}</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="online-exam-library__custom-select-menu" role="listbox" aria-label={ariaLabel}>
+          {options.map(option => {
+            const selected = String(option.value) === String(value);
+            return (
+              <button type="button" role="option" aria-selected={selected} key={option.value}
+                className={`online-exam-library__custom-select-option${selected ? ' is-selected' : ''}`}
+                onClick={() => { onChange(option.value); setOpen(false); }}>
+                <span>{option.label}</span>
+                {selected && <span className="online-exam-library__custom-select-check">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function OnlineExamLibrary() {
   const navigate = useNavigate();
@@ -277,54 +326,23 @@ export default function OnlineExamLibrary() {
               />
             </div>
             <div className="exam-library__filter-collection online-exam-library__sort-wrapper">
-              <select className='online-exam-library__sort-select'
-                value={collectionIds[0] || 'all'}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setCollectionIds(value === 'all' ? [] : [Number(value)]);
-                }}
-              >
-                <option value="all">Đề thi</option>
-                {collections.map(col => (
-                  <option key={col.id} value={col.id}>
-                    {col.name}
-                  </option>
-                ))}
-              </select>
-              <svg className="online-exam-library__sort-arrow" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M9.40845 12.9499L4.70011 8.23328C4.622 8.15581 4.56001 8.06364 4.5177 7.96209C4.4754 7.86054 4.45361 7.75162 4.45361 7.64161C4.45361 7.5316 4.4754 7.42268 4.5177 7.32113C4.56001 7.21958 4.622 7.12741 4.70011 7.04994C4.85625 6.89474 5.06746 6.80762 5.28761 6.80762C5.50777 6.80762 5.71898 6.89474 5.87511 7.04994L10.0418 11.1749L14.1668 7.04994C14.3229 6.89474 14.5341 6.80762 14.7543 6.80762C14.9744 6.80762 15.1856 6.89474 15.3418 7.04994C15.4205 7.12712 15.4832 7.21916 15.5261 7.32072C15.569 7.42229 15.5913 7.53136 15.5918 7.64161C15.5913 7.75187 15.569 7.86094 15.5261 7.9625C15.4832 8.06406 15.4205 8.1561 15.3418 8.23328L10.6334 12.9499C10.5554 13.0345 10.4607 13.102 10.3553 13.1482C10.2499 13.1944 10.136 13.2182 10.0209 13.2182C9.90586 13.2182 9.79202 13.1944 9.68661 13.1482C9.58119 13.102 9.48648 13.0345 9.40845 12.9499Z" fill="#6D6D6D" />
-              </svg>
+              <RoundedSelect ariaLabel="Chọn bộ đề thi" value={collectionIds[0] || 'all'}
+                options={[{ value: 'all', label: 'Đề thi' }, ...collections.map(col => ({ value: col.id, label: col.name }))]}
+                onChange={(value) => setCollectionIds(value === 'all' ? [] : [Number(value)])} />
             </div>
 
             <div className="exam-library__filter-level online-exam-library__sort-wrapper">
-              <select
-                className='online-exam-library__sort-select'
-                value={selectedLevel}
-                onChange={(e) => setSelectedLevel(e.target.value)}
-              >
-                <option value="all">Mức độ</option>
-                <option value="easy">Dễ</option>
-                <option value="medium">Vừa</option>
-                <option value="hard">Khó</option>
-              </select>
-              <svg className="online-exam-library__sort-arrow" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M9.40845 12.9499L4.70011 8.23328C4.622 8.15581 4.56001 8.06364 4.5177 7.96209C4.4754 7.86054 4.45361 7.75162 4.45361 7.64161C4.45361 7.5316 4.4754 7.42268 4.5177 7.32113C4.56001 7.21958 4.622 7.12741 4.70011 7.04994C4.85625 6.89474 5.06746 6.80762 5.28761 6.80762C5.50777 6.80762 5.71898 6.89474 5.87511 7.04994L10.0418 11.1749L14.1668 7.04994C14.3229 6.89474 14.5341 6.80762 14.7543 6.80762C14.9744 6.80762 15.1856 6.89474 15.3418 7.04994C15.4205 7.12712 15.4832 7.21916 15.5261 7.32072C15.569 7.42229 15.5913 7.53136 15.5918 7.64161C15.5913 7.75187 15.569 7.86094 15.5261 7.9625C15.4832 8.06406 15.4205 8.1561 15.3418 8.23328L10.6334 12.9499C10.5554 13.0345 10.4607 13.102 10.3553 13.1482C10.2499 13.1944 10.136 13.2182 10.0209 13.2182C9.90586 13.2182 9.79202 13.1944 9.68661 13.1482C9.58119 13.102 9.48648 13.0345 9.40845 12.9499Z" fill="#6D6D6D" />
-              </svg>
+              <RoundedSelect ariaLabel="Chọn mức độ" value={selectedLevel}
+                options={[{ value: 'all', label: 'Mức độ' }, { value: 'easy', label: 'Dễ' },
+                  { value: 'medium', label: 'Vừa' }, { value: 'hard', label: 'Khó' }]}
+                onChange={setSelectedLevel} />
             </div>
             <div className="online-exam-library__sort">
               <div className="online-exam-library__sort-wrapper">
-                <select
-                  className="online-exam-library__sort-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                >
-                  <option value="newest">Mới nhất</option>
-                  <option value="oldest">Cũ nhất</option>
-                  <option value="name">Tên A-Z</option>
-                </select>
-                <svg className="online-exam-library__sort-arrow" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-                  <path d="M9.40845 12.9499L4.70011 8.23328C4.622 8.15581 4.56001 8.06364 4.5177 7.96209C4.4754 7.86054 4.45361 7.75162 4.45361 7.64161C4.45361 7.5316 4.4754 7.42268 4.5177 7.32113C4.56001 7.21958 4.622 7.12741 4.70011 7.04994C4.85625 6.89474 5.06746 6.80762 5.28761 6.80762C5.50777 6.80762 5.71898 6.89474 5.87511 7.04994L10.0418 11.1749L14.1668 7.04994C14.3229 6.89474 14.5341 6.80762 14.7543 6.80762C14.9744 6.80762 15.1856 6.89474 15.3418 7.04994C15.4205 7.12712 15.4832 7.21916 15.5261 7.32072C15.569 7.42229 15.5913 7.53136 15.5918 7.64161C15.5913 7.75187 15.569 7.86094 15.5261 7.9625C15.4832 8.06406 15.4205 8.1561 15.3418 8.23328L10.6334 12.9499C10.5554 13.0345 10.4607 13.102 10.3553 13.1482C10.2499 13.1944 10.136 13.2182 10.0209 13.2182C9.90586 13.2182 9.79202 13.1944 9.68661 13.1482C9.58119 13.102 9.48648 13.0345 9.40845 12.9499Z" fill="#6D6D6D" />
-                </svg>
+                <RoundedSelect ariaLabel="Sắp xếp đề thi" value={sortBy}
+                  options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' },
+                    { value: 'name', label: 'Tên A-Z' }]}
+                  onChange={setSortBy} />
               </div>
             </div>
           </div>

@@ -22,6 +22,11 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
     Route::post('/user/profile', [StudentController::class, 'updateProfile']);
+    Route::get('/user/learning-overview', [StudentController::class, 'learningOverview']);
+    Route::post('/user/contact/send-otp', [StudentController::class, 'sendContactOtp'])
+        ->middleware('throttle:5,1');
+    Route::post('/user/contact/verify-otp', [StudentController::class, 'verifyContactOtp'])
+        ->middleware('throttle:5,1');
     Route::get('/user/login-history', [StudentController::class, 'loginHistory']);
     Route::get('/user/student-payment', [StudentController::class, 'StudentPayment']);
     Route::post('/user/device/action', [StudentController::class, 'deviceAction']);
@@ -41,15 +46,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/user-notes/{id}', [UserNoteController::class, 'destroy']);
 });
 
-Route::prefix('otp')->group(function () {
+Route::prefix('otp')->middleware('throttle:5,1')->group(function () {
     // Gửi mã OTP
     Route::post('/send', [AuthApiController::class, 'sendOtp']);
     // Xác thực OTP
     Route::post('/verify', [AuthApiController::class, 'verifyOtp']);
     // Gửi OTP qua Zalo ZNS
     Route::post('/send-zalo', [AuthApiController::class, 'sendOtpZalo']);
-
-     Route::get('/send-zalo-haha', [AuthApiController::class, 'testZaloToken']);
 });
 
 Route::post('/login', [AuthApiController::class, 'login']);

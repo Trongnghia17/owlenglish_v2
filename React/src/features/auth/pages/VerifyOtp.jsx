@@ -3,7 +3,6 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import api from "@/lib/axios";
 import logo_otp from "../../../assets/images/logo-otp.png";
-import imgleftlogin from "../../../assets/images/imgleftlogin.png";
 import icon_otp from "../../../assets/images/icon-otp.png";
 import ButtonLoading from '../../../components/common/ButtonLoading';
 import './Login.css';
@@ -11,7 +10,7 @@ import './Login.css';
 export default function VerifyOtp() {
     const location = useLocation();
     const nav = useNavigate();
-    const { channel, destination, password, email , phone } = location.state || {};
+    const { channel, destination, password, passwordConfirmation, email, phone, purpose = "register" } = location.state || {};
     const [loading, setLoading] = useState(false);
     const [otp, setOtp] = useState("");
     const handleVerify = async () => {
@@ -21,17 +20,22 @@ export default function VerifyOtp() {
         }
         setLoading(true);
         try {
-            const res = await api.post("api/otp/verify", {
+            await api.post("api/otp/verify", {
                 email,
                 channel,
                 destination,
                 otp: otp,
-                purpose: "register",
+                purpose,
                 password,
+                password_confirmation: passwordConfirmation ?? password,
                 phone,
             });
 
-            toast.success("Xác thực thành công! Tài khoản đã được tạo.");
+            toast.success(
+                purpose === "reset_password"
+                    ? "Đổi mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới."
+                    : "Xác thực thành công! Tài khoản đã được tạo."
+            );
             nav("/login");
         } catch (error) {
             toast.error(error?.response?.data?.message || "Xác thực OTP thất bại");

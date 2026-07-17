@@ -93,7 +93,7 @@
 }
 
 .test-result__error button {
-  background: #045CCE;
+  background: #6920E0;
   color: white;
   border: none;
   padding: 12px 24px;
@@ -284,7 +284,7 @@ line-height: normal;
 }
 
 .test-result__review-btn {
-  background: #045CCE;
+  background: #6920E0;
   color: white;
   border: none;
   padding: 14px 24px;
@@ -385,7 +385,7 @@ line-height: normal;
 }
 
 .test-result__answer-label {
-  color: #045CCE;
+  color: #6920E0;
   font-size: 16px;
   display: flex;
   align-items: center;
@@ -461,7 +461,7 @@ line-height: normal;
 }
 
 .test-result__teacher-score {
-  background: linear-gradient(135deg, #045CCE 0%, #0369D9 100%);
+  background: linear-gradient(135deg, #6920E0 0%, #0369D9 100%);
   color: white;
   padding: 20px;
   border-radius: 12px;
@@ -483,7 +483,7 @@ line-height: normal;
 
 .test-result__teacher-feedback {
   background: #F0F9FF;
-  border-left: 4px solid #045CCE;
+  border-left: 4px solid #6920E0;
   padding: 16px;
   border-radius: 8px;
 }
@@ -491,7 +491,7 @@ line-height: normal;
 .test-result__feedback-label {
   font-size: 14px;
   font-weight: 600;
-  color: #045CCE;
+  color: #6920E0;
   margin-bottom: 8px;
 }
 

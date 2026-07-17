@@ -95,7 +95,7 @@
 .lt-timer {
   padding: 8px 12px;
   font-size: 18px;
-  color: #045CCE;
+  color: #6920E0;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -116,7 +116,7 @@
 }
 
 .lt-submit {
-  background: #045CCE;
+  background: #6920E0;
   color: #fff;
   border: none;
   border-radius: 50px;
@@ -209,7 +209,7 @@
 }
 
 .lt-audio__play {
-  background: #045CCE;
+  background: #6920E0;
   color: #fff;
   border: none;
   padding: 8px 12px;
@@ -429,9 +429,9 @@
 }
 
 .lt-qn-item.answered {
-  background: #045CCE12;
-  color: #045CCE;
-  border: 1.5px solid #045CCE80;
+  background: #6920E012;
+  color: #6920E0;
+  border: 1.5px solid #6920E080;
 }
 
 /* footer part tabs */
@@ -484,8 +484,8 @@
 }
 
 .lt-footer__numbers .answered {
-  border: 1px solid #045CCE;
-  color: #045CCE;
+  border: 1px solid #6920E0;
+  color: #6920E0;
 }
 
 .lt-part-tab {
@@ -503,9 +503,9 @@
 }
 
 .lt-part-tab.active {
-  background: #045CCE12;
-  color: #045CCE;
-  border: 1px solid #045CCE;
+  background: #6920E012;
+  color: #6920E0;
+  border: 1px solid #6920E0;
 }
 
 /* loading / empty */
@@ -563,15 +563,15 @@
 }
 
 .lt-fontsize-option.active {
-  border: 1px solid  #045CCE;
-  color: #045CCE;
-  background: #045CCE12;
+  border: 1px solid  #6920E0;
+  color: #6920E0;
+  background: #6920E012;
 }
 
 .lt-fontsize-option:hover {
-  background: #045CCE12;
-  color: #045CCE;
-  border: 1px solid  #045CCE;
+  background: #6920E012;
+  color: #6920E0;
+  border: 1px solid  #6920E0;
 }
 
 .lt-fontsize-close {
@@ -612,7 +612,7 @@
 .lt-writing-box-answer h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #045CCE;
+  color: #6920E0;
   margin-bottom: 10px;
   margin-top: 0;
 }
@@ -689,7 +689,7 @@
 .wt-nav-btns .btn-next,
 .wt-nav-btns-right .btn-next,
 .wt-nav-btns-two .btn-next {
-  background-color: #045CCE;
+  background-color: #6920E0;
   color: #fff;
   height: 44px;
   min-width: 130px;
@@ -736,7 +736,7 @@
 
 .wt-nav-btns .btn-complete,
 .wt-nav-btns-center .btn-complete {
-  background-color: #045CCE;
+  background-color: #6920E0;
   color: #fff;
   height: 44px;
   min-width: 130px;

@@ -6,13 +6,12 @@ import { getMe } from '@/features/users/api/users.api';
 export default function OAuthCallback() {
   const [sp] = useSearchParams();
   const nav = useNavigate();
-  const { setToken, setUser } = useAuth();
+  const { setToken, setUser, setDeviceId } = useAuth();
 
   useEffect(() => {
     (async () => {
       const token = sp.get('token');
-      console.log({ token });
-      const provider = sp.get('provider') || 'google';
+      const deviceId = sp.get('device_id');
       if (!token) {
         nav('/login?error=missing_token', { replace: true });
         return;
@@ -20,16 +19,16 @@ export default function OAuthCallback() {
       try {
         setToken(token);
         const me = await getMe(); 
-        console.log({ me });
         setUser(me.data);
-        nav('/dashboard', { replace: true });
-      } catch (e) {
+        if (deviceId) setDeviceId(deviceId);
+        nav('/', { replace: true });
+      } catch {
         setToken(null);
         setUser(null);
         nav('/login?error=bad_token', { replace: true });
       }
     })();
-  }, [sp, nav, setToken, setUser]);
+  }, [sp, nav, setToken, setUser, setDeviceId]);
 
   return <div style={{ textAlign:'center', padding:40 }}>Đang đăng nhập…</div>;
 }

@@ -5,7 +5,6 @@ import ButtonLoading from '../../../components/common/ButtonLoading';
 import useAuth from '@/features/auth/store/auth.store';
 import api from '@/lib/axios';
 import logo from "../../../assets/images/logo.png";
-import imgleftlogin from "../../../assets/images/imgleftlogin.png";
 import emailimg from "../../../assets/images/email.svg";
 import passwordimg from "../../../assets/images/password.svg";
 import logofacebook from "../../../assets/images/facebook.svg";
@@ -19,7 +18,7 @@ import './Login.css';
 export default function Login() {
   const nav = useNavigate();
   const { setToken, setUser , setDeviceId  } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -33,13 +32,14 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim()) {
-      toast.error("Vui lòng nhập email");
+    const normalizedUsername = username.trim();
+    if (!normalizedUsername) {
+      toast.error("Vui lòng nhập email hoặc số điện thoại");
       return;
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const phoneRegex = /^(0\d{9}|(\+84)\d{9})$/;
-    if (!emailRegex.test(email) && !phoneRegex.test(email)) {
+    const phoneRegex = /^(0\d{9,10}|\+?84\d{9,10})$/;
+    if (!emailRegex.test(normalizedUsername) && !phoneRegex.test(normalizedUsername)) {
       toast.error("Email hoặc số điện thoại không hợp lệ");
       return;
     }
@@ -54,17 +54,16 @@ export default function Login() {
     setLoading(true);
     try {
       const res = await api.post("api/login", {
-        username: email,
+        username: normalizedUsername,
         password: password,
       });
       const token = res.data.token;
-      localStorage.setItem("token", token);
       setToken(token);
       const me = await getMe();
       setUser(me.data);
       setDeviceId(res.data.device_id);
       toast.success("Đăng nhập thành công");
-      nav("/dashboard");
+      nav("/");
     } catch (error) {
       toast.error(error?.response?.data?.message || "Đăng nhập thất bại");
     } finally {
@@ -90,8 +89,8 @@ export default function Login() {
                 className="login-input"
                 type="text"
                 placeholder="Email hoặc Số điện thoại"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
 
               />
               <img className='key-logo-input' src={emailimg} alt="email-img" />

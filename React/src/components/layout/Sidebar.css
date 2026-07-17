@@ -32,11 +32,11 @@
 }
 
 .sidebar__nav .active{
-    background: #045CCE08;
-    border-right:2px solid #045CCE;
+    background: #6920E008;
+    border-right:2px solid #6920E0;
 }
 .sidebar__nav .active .sidebar__menu-text{
-    color: #045CCE;
+    color: #6920E0;
 }
 
 .sidebar__nav .active .sidebar__menu-icon-active{

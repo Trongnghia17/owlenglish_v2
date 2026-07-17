@@ -27,6 +27,7 @@ class ZaloZNSService
 
         // Access token hết hạn → refresh lại
         if (($response['error'] ?? 0) === -216) {
+            Cache::forget('zalo_zns_access_token');
             $accessToken = $this->refreshToken();
             return $this->callSendOtpApi($accessToken, $phone, $otp);
         }
@@ -39,7 +40,7 @@ class ZaloZNSService
      */
     protected function callSendOtpApi(string $token, string $phone, string $otp): array
     {
-        return Http::withHeaders([
+        $response = Http::timeout(10)->withHeaders([
             'access_token' => $token,
         ])->post('https://business.openapi.zalo.me/message/template', [
             'phone' => $phone,
@@ -47,7 +48,19 @@ class ZaloZNSService
             'template_data' => [
                 'otp' => $otp,
             ],
-        ])->json();
+        ]);
+
+        if (!$response->successful()) {
+            throw new Exception('Zalo ZNS không phản hồi thành công (HTTP ' . $response->status() . ')');
+        }
+
+        $data = $response->json();
+
+        if (!is_array($data)) {
+            throw new Exception('Response Zalo ZNS không hợp lệ');
+        }
+
+        return $data;
     }
 
     /**
@@ -88,7 +101,7 @@ class ZaloZNSService
                 throw new Exception('Refresh token Zalo không hợp lệ hoặc đã hết hạn');
             }
 
-            $response = Http::asForm()
+            $response = Http::asForm()->timeout(10)
                 ->withHeaders([
                     'secret_key' => config('zalo.app_secret'),
                 ])

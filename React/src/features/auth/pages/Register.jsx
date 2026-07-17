@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Modal, Button, Space } from 'antd';
 import { toast } from 'react-toastify';
-import useAuth from '@/features/auth/store/auth.store';
 import api from '@/lib/axios';
 import logo from "../../../assets/images/logo.png";
-import imgleftlogin from "../../../assets/images/imgleftlogin.png";
 import emailimg from "../../../assets/images/email.svg";
 import u_phone from "../../../assets/images/u_phone.svg";
 import passwordimg from "../../../assets/images/password.svg";
@@ -19,7 +17,6 @@ import ButtonLoading from '../../../components/common/ButtonLoading';
 
 export default function Register() {
   const nav = useNavigate();
-  const { setToken, setUser } = useAuth();
   const [loading, setLoading] = useState({
     email: false,
     zalo_oa: false,
@@ -36,8 +33,8 @@ export default function Register() {
       toast.error("Email không hợp lệ");
       return false;
     }
-    if (!phone.match(/^[0-9]{9,11}$/)) {
-      toast.error("Số điện thoại không hợp lệ (9-11 số)");
+    if (!phone.match(/^(0|\+?84)(3|5|7|8|9)[0-9]{8}$/)) {
+      toast.error("Số điện thoại Việt Nam không hợp lệ");
       return false;
     }
     if (password.length < 6) {
@@ -60,21 +57,26 @@ export default function Register() {
   const handleSendCode = async (method) => {
     setLoading(prev => ({ ...prev, [method]: true }));
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = phone.trim();
+
     try {
       if (method === "email") {
-        const res = await api.post("api/otp/send", {
+        await api.post("api/otp/send", {
           channel: "email",
-          destination: email,
-          email,
+          destination: normalizedEmail,
+          email: normalizedEmail,
+          phone: normalizedPhone,
           purpose: "register",
         });
       }
 
       if (method === "zalo_oa") {
-        const res = await api.post("api/otp/send-zalo", {
+        await api.post("api/otp/send-zalo", {
           channel: "zalo_oa",
-          destination: phone,
-          phone,
+          destination: normalizedPhone,
+          phone: normalizedPhone,
+          email: normalizedEmail,
           purpose: "register",
         });
       }
@@ -87,11 +89,13 @@ export default function Register() {
 
       nav("/verify-otp", {
         state: {
-          email,
+          email: normalizedEmail,
           password,
+          passwordConfirmation: confirmPassword,
           channel: method,
-          destination: method === "email" ? email : phone,
-          phone
+          destination: method === "email" ? normalizedEmail : normalizedPhone,
+          phone: normalizedPhone,
+          purpose: "register",
         },
       });
     } catch (err) {
@@ -99,7 +103,8 @@ export default function Register() {
         err.response?.data?.message || "Có lỗi xảy ra, vui lòng thử lại";
       toast.error(message);
       setIsModalOpen(false);
-      setLoading(false);
+    } finally {
+      setLoading(prev => ({ ...prev, [method]: false }));
     }
   };
 

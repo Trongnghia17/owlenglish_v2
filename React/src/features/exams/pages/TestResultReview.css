@@ -79,7 +79,7 @@
 }
 
 .review-correct-answer-section strong {
-    color: var(--Main-color-Primary-4, #045CCE);
+    color: var(--Main-color-Primary-4, #6920E0);
     font-size: 17px;
     font-style: normal;
     font-weight: 400;
@@ -100,7 +100,7 @@
 }
 
 .review-explanation-section strong {
-    color: var(--Main-color-Primary-4, #045CCE);
+    color: var(--Main-color-Primary-4, #6920E0);
     font-size: 15px;
     font-style: normal;
     font-weight: 400;
@@ -294,8 +294,8 @@
 
 .test-layout:has(.listening-review) .test-layout__part-tab.active {
     background: rgba(4, 92, 206, 0.07);
-    border-color: #045CCE;
-    color: #045CCE;
+    border-color: #6920E0;
+    color: #6920E0;
 }
 
 .listening-review {
@@ -435,7 +435,7 @@
     padding: 0 16px;
     border-radius: 5px;
     background: #EBF4FF;
-    color: #045CCE;
+    color: #6920E0;
     font-size: 16px;
     font-weight: 700;
     line-height: 1.2;
@@ -1071,7 +1071,7 @@
     border: 1px solid #E7E7E7;
     border-radius: 5px;
     background: #FFFFFF;
-    color: #045CCE;
+    color: #6920E0;
     cursor: pointer;
     padding: 5px 10px;
     font-size: 12px;
@@ -1080,7 +1080,7 @@
 
 .listening-review__locate-button:hover {
     background: rgba(4, 92, 206, 0.07);
-    border-color: #045CCE;
+    border-color: #6920E0;
 }
 
 .listening-review--large .listening-review__passage-content {
@@ -1467,7 +1467,7 @@
 }
 .reading-review__choice-option.is-correct { border-color: #d1fae5; color: #065F46; }
 .reading-review__choice-option.is-incorrect { border-color: rgba(244, 63, 94, 0.26);;  color: #991B1B; }
-.reading-review__choice-option.is-selected { border-color: #045CCE; color: #045CCE; }
+.reading-review__choice-option.is-selected { border-color: #6920E0; color: #6920E0; }
 .reading-review__choice-correct-answer {
   font-size: 13px;
   color: #065F46;
@@ -1483,7 +1483,7 @@
     height: 44px;
     border: 0;
     border-radius: 30px;
-    background: #045cce;
+    background: #6920E0;
     color: #ffffff;
     font-size: 14px;
     font-weight: 600;
@@ -1494,7 +1494,7 @@
     background: #CBD5E1;
     color: #1F2937;
 }
-.reading-review__choice-action-btn--locate { color: #045CCE; border-color: #045CCE; }
+.reading-review__choice-action-btn--locate { color: #6920E0; border-color: #6920E0; }
 .reading-review__choice-detail {
   padding: 0 20px;
   font-size: 14px;
@@ -1598,7 +1598,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #045CCE;
+  background: #6920E0;
   color: #fff;
   border-radius: 4px;
   font-weight: 700;

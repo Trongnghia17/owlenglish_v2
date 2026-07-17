@@ -48,8 +48,8 @@
     margin-left: 10px;
 }
 .eh-tab.active {
-    color: #045CCE;
-    border-bottom: 3px solid #045CCE;
+    color: #6920E0;
+    border-bottom: 3px solid #6920E0;
     background: #fff;
 }
 
@@ -73,7 +73,7 @@
     white-space: nowrap;
 }
 .eh-table thead tr{
-    background: #045CCE0D;
+    background: #6920E00D;
     height: 60px;
     border-bottom: 1px solid  #E7E7E7;
 }
@@ -99,7 +99,7 @@
 
 /* title link */
 .eh-link {
-    color: #045CCE;
+    color: #6920E0;
     text-decoration: none;
     font-weight: 600;
 }
