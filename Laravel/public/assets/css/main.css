@@ -46,3 +46,88 @@
     background-color: #ff0000 !important;
     color: #fff;
 }
+
+/* Keep Laravel's Bootstrap action buttons in sync with the React palette. */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"],
+[data-theme="dark"] {
+    --owl-primary: #6920E0;
+    --owl-success: #059669;
+    --owl-danger: #F43F5E;
+    --owl-info: #3B82F6;
+
+    --dashui-primary: #6920E0;
+    --dashui-primary-rgb: 105, 32, 224;
+    --dashui-success: #059669;
+    --dashui-success-rgb: 5, 150, 105;
+    --dashui-danger: #F43F5E;
+    --dashui-danger-rgb: 244, 63, 94;
+    --dashui-info: #3B82F6;
+    --dashui-info-rgb: 59, 130, 246;
+}
+
+.btn-primary,
+[data-theme="dark"] .btn-primary {
+    --dashui-btn-bg: var(--owl-primary);
+    --dashui-btn-border-color: var(--owl-primary);
+    --dashui-btn-hover-bg: #591BBE;
+    --dashui-btn-hover-border-color: #541AB3;
+    --dashui-btn-active-bg: #541AB3;
+    --dashui-btn-active-border-color: #4F18A8;
+    --dashui-btn-disabled-bg: var(--owl-primary);
+    --dashui-btn-disabled-border-color: var(--owl-primary);
+    --dashui-btn-focus-shadow-rgb: 105, 32, 224;
+}
+
+.btn-success,
+[data-theme="dark"] .btn-success {
+    --dashui-btn-bg: var(--owl-success);
+    --dashui-btn-border-color: var(--owl-success);
+    --dashui-btn-hover-bg: #048059;
+    --dashui-btn-hover-border-color: #047854;
+    --dashui-btn-active-bg: #047854;
+    --dashui-btn-active-border-color: #04714F;
+    --dashui-btn-disabled-bg: var(--owl-success);
+    --dashui-btn-disabled-border-color: var(--owl-success);
+    --dashui-btn-focus-shadow-rgb: 5, 150, 105;
+}
+
+.btn-danger,
+[data-theme="dark"] .btn-danger {
+    --dashui-btn-bg: var(--owl-danger);
+    --dashui-btn-border-color: var(--owl-danger);
+    --dashui-btn-hover-bg: #CF3650;
+    --dashui-btn-hover-border-color: #C3324B;
+    --dashui-btn-active-bg: #C3324B;
+    --dashui-btn-active-border-color: #B72F47;
+    --dashui-btn-disabled-bg: var(--owl-danger);
+    --dashui-btn-disabled-border-color: var(--owl-danger);
+    --dashui-btn-focus-shadow-rgb: 244, 63, 94;
+}
+
+.btn-info,
+[data-theme="dark"] .btn-info {
+    --dashui-btn-color: #fff;
+    --dashui-btn-bg: var(--owl-info);
+    --dashui-btn-border-color: var(--owl-info);
+    --dashui-btn-hover-color: #fff;
+    --dashui-btn-hover-bg: #326FD1;
+    --dashui-btn-hover-border-color: #2F68C5;
+    --dashui-btn-active-color: #fff;
+    --dashui-btn-active-bg: #2F68C5;
+    --dashui-btn-active-border-color: #2C62B9;
+    --dashui-btn-disabled-color: #fff;
+    --dashui-btn-disabled-bg: var(--owl-info);
+    --dashui-btn-disabled-border-color: var(--owl-info);
+    --dashui-btn-focus-shadow-rgb: 59, 130, 246;
+}
+
+.btn-outline-primary { --dashui-btn-color: var(--owl-primary); --dashui-btn-border-color: var(--owl-primary); --dashui-btn-hover-bg: var(--owl-primary); --dashui-btn-hover-border-color: var(--owl-primary); --dashui-btn-active-bg: var(--owl-primary); --dashui-btn-active-border-color: var(--owl-primary); }
+.btn-outline-success { --dashui-btn-color: var(--owl-success); --dashui-btn-border-color: var(--owl-success); --dashui-btn-hover-bg: var(--owl-success); --dashui-btn-hover-border-color: var(--owl-success); --dashui-btn-active-bg: var(--owl-success); --dashui-btn-active-border-color: var(--owl-success); }
+.btn-outline-danger { --dashui-btn-color: var(--owl-danger); --dashui-btn-border-color: var(--owl-danger); --dashui-btn-hover-bg: var(--owl-danger); --dashui-btn-hover-border-color: var(--owl-danger); --dashui-btn-active-bg: var(--owl-danger); --dashui-btn-active-border-color: var(--owl-danger); }
+.btn-outline-info { --dashui-btn-color: var(--owl-info); --dashui-btn-border-color: var(--owl-info); --dashui-btn-hover-color: #fff; --dashui-btn-hover-bg: var(--owl-info); --dashui-btn-hover-border-color: var(--owl-info); --dashui-btn-active-color: #fff; --dashui-btn-active-bg: var(--owl-info); --dashui-btn-active-border-color: var(--owl-info); }
+
+.quiz-navigation-card .card-header h6{
+    color:#fff;
+}

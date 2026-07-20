@@ -2,7 +2,7 @@
     <div class="h-100" data-simplebar>
         <!-- Brand logo -->
         <a class="navbar-brand" href="">
-            <img src="{{ asset('assets/uploads/Logo.png') }}" alt="logo trung tâm" class="center-logo"
+            <img src="{{ asset('assets/images/brand/logo/logo.svg') }}" alt="logo trung tâm" class="center-logo"
                 style="   max-width: 80px;
                             height: auto;
                             object-fit: contain;
