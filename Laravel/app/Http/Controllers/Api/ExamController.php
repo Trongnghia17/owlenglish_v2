@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
+use App\Models\ExamFilter;
 use App\Models\ExamSection;
 use App\Models\ExamSkill;
 use Illuminate\Http\Request;
@@ -214,10 +215,49 @@ class ExamController extends Controller
             $filterIds = is_array($request->filters)
                 ? $request->filters
                 : explode(',', $request->filters);
+            $filterIds = collect($filterIds)
+                ->filter(fn ($id) => is_numeric($id))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
 
-            $query->whereHas('filters', function ($q) use ($filterIds) {
-                $q->whereIn('exam_filters.id', $filterIds);
-            });
+            $selectedFilters = ExamFilter::query()
+                ->with('parent.parent')
+                ->whereIn('id', $filterIds)
+                ->where('is_active', true)
+                ->when($request->filled('type'), fn ($filterQuery) =>
+                    $filterQuery->where('exam_type', $request->type)
+                )
+                ->get()
+                ->groupBy('parent_id');
+
+            // Values in the same sidebar group are OR conditions. Different
+            // groups (for example "Theo dạng" + "Theo phần") are AND conditions.
+            foreach ($selectedFilters as $filtersInGroup) {
+                $parent = $filtersInGroup->first()?->parent;
+                $skillSlug = $parent?->parent?->slug;
+                $isQuestionTypeGroup = str_starts_with((string) $parent?->slug, 'theo-dang');
+
+                if ($isQuestionTypeGroup && in_array($skillSlug, ['reading', 'listening'], true)) {
+                    $questionTypes = $filtersInGroup
+                        ->pluck('slug')
+                        ->filter()
+                        ->map(fn ($slug) => str_replace('-', '_', $slug))
+                        ->values();
+
+                    // Question type is the source of truth. This also makes old
+                    // sections filterable when their pivot tags were never saved.
+                    $query->whereHas('questionGroups', function ($groupQuery) use ($questionTypes) {
+                        $groupQuery->whereIn('question_type', $questionTypes);
+                    });
+                    continue;
+                }
+
+                $idsInGroup = $filtersInGroup->pluck('id');
+                $query->whereHas('filters', function ($filterQuery) use ($idsInGroup) {
+                    $filterQuery->whereIn('exam_filters.id', $idsInGroup);
+                });
+            }
         }
 
         $query->whereHas('skill', function ($skillQuery) use ($request) {

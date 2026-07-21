@@ -3038,10 +3038,41 @@
 
 .listening-test__table-content td {
   min-height: 70px;
+  padding: 8px !important;
   color: #0A0A0A;
   font-size: 14px;
   font-weight: 400;
   line-height: 30px;
+}
+
+/* Imported table HTML often carries Tailwind list classes whose spacing
+   variables do not exist on the learner site. Reserve marker space inside
+   each cell so bullets cannot spill across the neighbouring column border. */
+.listening-test__table-content td ul,
+.listening-test__table-content td ol {
+  width: auto;
+  margin: 0 !important;
+  padding-inline-start: 20px !important;
+  list-style-position: outside !important;
+}
+
+.listening-test__table-content td ul {
+  list-style-type: disc !important;
+}
+
+.listening-test__table-content td ol {
+  list-style-type: decimal !important;
+}
+
+.listening-test__table-content td li {
+  display: list-item;
+  margin: 0 0 4px !important;
+  padding-inline-start: 2px !important;
+  overflow-wrap: anywhere;
+}
+
+.listening-test__table-content td li:last-child {
+  margin-bottom: 0 !important;
 }
 
 .listening-test__table-content tbody tr td:first-child {

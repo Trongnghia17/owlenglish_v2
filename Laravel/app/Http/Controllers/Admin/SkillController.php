@@ -463,6 +463,8 @@ class SkillController extends Controller
                 $this->processQuestionGroups($section, $groupsData);
                 $this->processDirectQuestions($section, []);
             }
+
+            $this->syncDerivedQuestionTypeFilters($section, $skill);
         }
 
         // Delete sections that are not in the request
@@ -662,6 +664,54 @@ class SkillController extends Controller
 
         // xoá trùng + sync
         $section->filters()->sync(array_unique($filterIds));
+    }
+
+    private function syncDerivedQuestionTypeFilters(ExamSection $section, ExamSkill $skill): void
+    {
+        if (!$skill->isReading() && !$skill->isListening()) {
+            return;
+        }
+
+        $examType = $skill->examTest?->exam?->type;
+        $skillSlug = Str::slug($skill->skill_type);
+
+        if (!$examType) {
+            return;
+        }
+
+        $questionTypeFilters = ExamFilter::query()
+            ->where('exam_type', $examType)
+            ->where('type', 'value')
+            ->whereHas('parent', function ($groupQuery) use ($skillSlug, $examType) {
+                $groupQuery
+                    ->where('type', 'group')
+                    ->where('slug', 'like', 'theo-dang%')
+                    ->whereHas('parent', function ($skillQuery) use ($skillSlug, $examType) {
+                        $skillQuery
+                            ->where('type', 'skill')
+                            ->where('slug', $skillSlug)
+                            ->where('exam_type', $examType);
+                    });
+            })
+            ->get(['id', 'slug']);
+
+        $questionTypes = $section->questionGroups()
+            ->where('is_active', true)
+            ->pluck('question_type')
+            ->map(fn ($type) => Str::slug($type))
+            ->unique();
+
+        $derivedIds = $questionTypeFilters
+            ->filter(fn ($filter) => $questionTypes->contains($filter->slug))
+            ->pluck('id');
+
+        $preservedIds = $section->filters()
+            ->pluck('exam_filters.id')
+            ->diff($questionTypeFilters->pluck('id'));
+
+        $section->filters()->sync(
+            $preservedIds->merge($derivedIds)->unique()->values()->all()
+        );
     }
 
 

@@ -76,8 +76,11 @@ const getLeadingTargetParagraph = (paragraphHtml, targetByLabel) => {
   };
 };
 
-function MatchingHeadingsTarget({ question, answer, isDropTarget, onDropAnswer, onClearAnswer }) {
-  const answerLabel = answer ? displayLabel(answer) : '.......';
+function MatchingHeadingsTarget({ question, answer, options, isDropTarget, onDropAnswer, onClearAnswer }) {
+  const selectedOption = options.find(
+    (option) => normalizeLabel(option.value) === normalizeLabel(answer)
+  );
+  const answerLabel = answer ? displayLabel(selectedOption?.letter || answer) : '.......';
 
   return (
     <button
@@ -126,6 +129,7 @@ function MatchingHeadingsPassageContent({ html, group, answers = {}, onAnswerCha
     () =>
       (group.optionsWithContent || []).map((option, index) => ({
         letter: option.letter || String.fromCharCode(65 + index),
+        value: option.value || option.letter || String.fromCharCode(65 + index),
         content: option.content || '',
       })),
     [group.optionsWithContent]
@@ -251,17 +255,19 @@ function MatchingHeadingsPassageContent({ html, group, answers = {}, onAnswerCha
     const normalizedAnswer = normalizeLabel(droppedAnswer);
     if (!questionId || !normalizedAnswer || !onAnswerChange) return;
 
-    const selectedOption = options.find((option) => normalizeLabel(option.letter) === normalizedAnswer);
+    const selectedOption = options.find((option) =>
+      normalizeLabel(option.value) === normalizedAnswer
+    );
     if (!selectedOption) return;
 
     const previousQuestion = (group.questions || []).find(
       (question) =>
         String(question.id) !== String(questionId) &&
-        normalizeLabel(answers[question.id]) === normalizedAnswer
+        normalizeLabel(answers[question.id]) === normalizeLabel(selectedOption.value)
     );
 
     if (previousQuestion) onAnswerChange(previousQuestion.id, '');
-    onAnswerChange(questionId, selectedOption.letter);
+    onAnswerChange(questionId, selectedOption.value);
   };
 
   const clearAnswer = (questionId) => {
@@ -277,6 +283,7 @@ function MatchingHeadingsPassageContent({ html, group, answers = {}, onAnswerCha
             <div key={`${label}-${target.question.id}`} className="reading-test__mh-passage-heading-row">
               <span className="reading-test__mh-passage-section-label">{label}</span>
               <MatchingHeadingsTarget
+                options={options}
                 question={target.question}
                 answer={answers[target.question.id]}
                 isDropTarget={dropTargetId === target.question.id}

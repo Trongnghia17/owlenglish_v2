@@ -10,6 +10,7 @@ function MatchingHeadingsQuestions({ group }) {
     () =>
       (group.optionsWithContent || []).map((opt, idx) => ({
         letter: opt.letter || String.fromCharCode(65 + idx),
+        value: opt.value || opt.letter || String.fromCharCode(65 + idx),
         content: opt.content || '',
       })),
     [group.optionsWithContent]
@@ -26,16 +27,16 @@ function MatchingHeadingsQuestions({ group }) {
               type="button"
               className={[
                 'reading-test__mh-option-card',
-                draggingLetter === opt.letter ? 'is-dragging' : '',
+                draggingLetter === opt.value ? 'is-dragging' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
               draggable
               onDragStart={(event) => {
-                setDraggingLetter(opt.letter);
+                setDraggingLetter(opt.value);
                 event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData(MATCHING_DRAG_TYPE, opt.letter);
-                event.dataTransfer.setData('text/plain', opt.letter);
+                event.dataTransfer.setData(MATCHING_DRAG_TYPE, opt.value);
+                event.dataTransfer.setData('text/plain', opt.value);
               }}
               onDragEnd={() => setDraggingLetter('')}
             >

@@ -34,12 +34,17 @@ function MatchingHeadingReviewItem({
     () =>
       (group.optionsWithContent || []).map((option, index) => ({
         letter: option.letter || String.fromCharCode(65 + index),
+        value: option.value || option.letter || String.fromCharCode(65 + index),
         content: option.content || ''
       })),
     [group.optionsWithContent]
   );
 
-  const userOption = options.find((option) => normalizeLabel(option.letter) === normalizeLabel(userAnswer));
+  const userOption = options.find((option) =>
+    normalizeLabel(option.value) === normalizeLabel(userAnswer) ||
+    normalizeLabel(option.letter) === normalizeLabel(userAnswer) ||
+    normalizeLabel(stripHtml(option.content)) === normalizeLabel(userAnswer)
+  );
   const correctOption =
     options.find((option) => normalizeLabel(option.letter) === normalizeLabel(correctAnswer)) ||
     options.find((option) => normalizeLabel(stripHtml(option.content)) === normalizeLabel(correctAnswer));

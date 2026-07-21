@@ -1040,9 +1040,7 @@
         top: 0;
         z-index: 30;
         padding-bottom: 16px;
-        background: rgba(248, 249, 250, 0.96);
-        box-shadow: 0 8px 18px rgba(31, 20, 51, 0.04);
-        backdrop-filter: blur(10px);
+        background-color: #f8f9fa;
     }
 
     .online-exam-library .exam-package-container,
@@ -1053,7 +1051,7 @@
     .online-exam-library .exam-sidebar {
         position: sticky;
         align-self: flex-start;
-        max-height: calc(100vh - 170px);
+        max-height: calc(100vh - 200px);
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;

@@ -721,6 +721,15 @@ class TestResultController extends Controller
         }
 
         if ($this->isMatchingChoiceQuestion($question)) {
+            // Matching questions are answered with an internal option label (A, B, C...),
+            // but the result screen should show the answer content configured by admin.
+            $correctContents = $this->getMatchingChoiceCorrectDisplayContents($metadata['answers']);
+
+            if (!empty($correctContents)) {
+                return implode(' / ', $correctContents);
+            }
+
+            // Keep legacy records usable when their answer options have no content.
             $correctLabels = $this->getMatchingChoiceCorrectLabels($metadata['answers']);
 
             if (!empty($correctLabels)) {
@@ -899,6 +908,27 @@ class TestResultController extends Controller
         }
 
         return array_values(array_unique($contents));
+    }
+
+    private function getMatchingChoiceCorrectDisplayContents(array $answers): array
+    {
+        $contents = [];
+
+        foreach ($answers as $answer) {
+            $isCorrect = ($answer['is_correct'] ?? 0) == 1 || ($answer['is_correct'] ?? false) === true;
+
+            if (!$isCorrect && count($answers) !== 1) {
+                continue;
+            }
+
+            $content = trim(strip_tags((string) ($answer['content'] ?? '')));
+
+            if ($content !== '') {
+                $contents[strtolower($content)] = $content;
+            }
+        }
+
+        return array_values($contents);
     }
 
     private function checkMultipleChoiceAnswer(array $answers, $userAnswer): bool

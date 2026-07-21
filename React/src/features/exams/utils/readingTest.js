@@ -303,6 +303,32 @@ const normalizeAnswerOption = (
   };
 };
 
+const toRomanNumeral = (value) => {
+  const numerals = [
+    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+    [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+    [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+  ];
+  let remaining = Math.max(1, Number(value) || 1);
+  let result = '';
+
+  numerals.forEach(([number, numeral]) => {
+    while (remaining >= number) {
+      result += numeral;
+      remaining -= number;
+    }
+  });
+
+  return result;
+};
+
+const answerContentValue = (content = '') =>
+  String(content)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export const getQuestionAnswerOptions = (
   question,
   fallbackOptions = []
@@ -387,7 +413,8 @@ const getQuestionNumberSpan = (question) => {
 };
 
 const getMatchingOptions = (
-  questions = []
+  questions = [],
+  questionType = ''
 ) => {
   const firstQuestion = questions[0];
 
@@ -401,21 +428,19 @@ const getMatchingOptions = (
     ? firstMetadata.answers
     : [];
 
-  const answersSource =
-    firstAnswers.length > 1
-      ? firstAnswers
-      : questions.flatMap((question) => {
-          const metadata =
-            parseMetadata(
-              question?.metadata
-            );
+  const isMatchingHeadings = questionType === 'matching_headings';
+  const allQuestionAnswers = questions.flatMap((question) => {
+    const metadata = parseMetadata(question?.metadata);
 
-          return Array.isArray(
-            metadata.answers
-          )
-            ? metadata.answers
-            : [];
-        });
+    return Array.isArray(metadata.answers)
+      ? metadata.answers
+      : [];
+  });
+
+  const answersSource =
+    !isMatchingHeadings && firstAnswers.length > 1
+      ? firstAnswers
+      : allQuestionAnswers;
 
   const optionsWithContent =
     answersSource
@@ -426,17 +451,26 @@ const getMatchingOptions = (
           option.letter
       );
 
-  const uniqueOptions =
+  let uniqueOptions =
     optionsWithContent.filter(
       (option, index, options) =>
         options.findIndex(
           (candidate) =>
-            candidate.letter ===
-              option.letter &&
-            candidate.content ===
-              option.content
+            isMatchingHeadings
+              ? answerContentValue(candidate.content).toLowerCase() ===
+                answerContentValue(option.content).toLowerCase()
+              : candidate.letter === option.letter &&
+                candidate.content === option.content
         ) === index
     );
+
+  if (isMatchingHeadings) {
+    uniqueOptions = uniqueOptions.map((option, index) => ({
+      ...option,
+      letter: toRomanNumeral(index + 1),
+      value: answerContentValue(option.content)
+    }));
+  }
 
   return {
     options: uniqueOptions.map(
@@ -469,7 +503,8 @@ const getGroupAnswerOptions = (
     case 'matching_features':
     case 'matching_sentence_endings':
       return getMatchingOptions(
-        group.questions || []
+        group.questions || [],
+        questionType
       );
 
     case 'true_false_not_given':
