@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ExamSkill;
 use App\Models\ExamTest;
+use App\Support\AdminSkillPreview;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 
 class ExamSkillController extends Controller
 {
@@ -64,6 +66,22 @@ class ExamSkillController extends Controller
      */
     public function show(Request $request, $id): JsonResponse
     {
+        if ($request->query('preview') === 'admin' && $request->filled('preview_token')) {
+            $skill = Cache::get(AdminSkillPreview::cacheKey((string) $request->query('preview_token')));
+
+            if (!is_array($skill) || (string) ($skill['id'] ?? '') !== (string) $id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Preview not found or expired',
+                ], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => $skill,
+            ]);
+        }
+
         $query = ExamSkill::query();
 
         if ($request->boolean('with_sections')) {

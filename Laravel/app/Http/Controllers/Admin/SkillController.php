@@ -8,7 +8,9 @@ use App\Models\Exam;
 use App\Models\ExamFilter;
 use App\Models\ExamSection;
 use App\Models\ExamTest;
+use App\Support\AdminSkillPreview;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -253,7 +255,7 @@ class SkillController extends Controller
         }
 
         $questionTypeLabels = self::questionTypeLabels();
-        $studentPreviewUrl = $this->studentPreviewUrl($skill);
+        $studentPreviewEndpoint = route('admin.skills.preview-current', $skill);
 
         return view('admin.skills.edit', compact(
             'skill',
@@ -261,7 +263,7 @@ class SkillController extends Controller
             'skillFilters',
             'questionTypeOptions',
             'questionTypeLabels',
-            'studentPreviewUrl'
+            'studentPreviewEndpoint'
         ));
     }
 
@@ -376,19 +378,333 @@ class SkillController extends Controller
             ->with('success', 'Skill đã được cập nhật thành công!');
     }
 
-    private function studentPreviewUrl(ExamSkill $skill): string
+    public function previewCurrent(Request $request, ExamSkill $skill)
+    {
+        $this->normalizeSectionQuestionPayload($request);
+
+        $validated = $request->validate([
+            'exam_id' => 'required|exists:exams,id',
+            'exam_test_id' => 'required|exists:exam_tests,id',
+            'skill_type' => 'required|in:reading,writing,listening,speaking',
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'audio_file' => 'nullable|file|mimes:mp3,wav,ogg,m4a|max:102400',
+            'time_limit' => 'required|integer|min:1',
+            'is_online' => 'nullable|boolean',
+            'sections.*.audio_file' => 'nullable|file|mimes:mp3,wav,ogg,m4a|max:102400',
+        ]);
+
+        $examTest = ExamTest::with('exam')
+            ->where('id', $validated['exam_test_id'])
+            ->where('exam_id', $validated['exam_id'])
+            ->firstOrFail();
+
+        $token = (string) Str::uuid();
+        $payload = $this->buildPreviewSkillPayload($skill, $request);
+
+        Cache::put(AdminSkillPreview::cacheKey($token), $payload, now()->addHours(2));
+
+        return response()->json([
+            'success' => true,
+            'url' => $this->studentPreviewUrl($skill, $token, $examTest, $validated['skill_type']),
+            'token' => $token,
+        ]);
+    }
+
+    private function studentPreviewUrl(
+        ExamSkill $skill,
+        ?string $previewToken = null,
+        ?ExamTest $examTest = null,
+        ?string $skillType = null
+    ): string
     {
         $skill->loadMissing('examTest.exam');
 
         $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
-        $skillType = strtolower($skill->skill_type ?: 'reading');
-        $examType = strtolower((string) ($skill->examTest?->exam?->type ?? ''));
+        $skillType = strtolower($skillType ?: $skill->skill_type ?: 'reading');
+        $examType = strtolower((string) ($examTest?->exam?->type ?? $skill->examTest?->exam?->type ?? ''));
 
         $path = $examType === 'toeic'
             ? "/toeic-{$skillType}/{$skill->id}"
             : "/exam/full/{$skill->id}/test/{$skillType}";
 
-        return "{$frontendUrl}{$path}?preview=admin";
+        $query = ['preview' => 'admin'];
+        if ($previewToken) {
+            $query['preview_token'] = $previewToken;
+        }
+
+        return "{$frontendUrl}{$path}?" . http_build_query($query);
+    }
+
+    private function buildPreviewSkillPayload(ExamSkill $skill, Request $request): array
+    {
+        $skill->loadMissing([
+            'examTest.exam',
+            'sections.questionGroups.questions',
+            'sections.questions',
+            'sections.filters',
+        ]);
+
+        $payload = $skill->toArray();
+        $skillType = $request->input('skill_type', $skill->skill_type);
+        $sectionsData = $request->input('sections', []);
+
+        if (!is_array($sectionsData)) {
+            $sectionsData = [];
+        }
+
+        $payload['id'] = $skill->id;
+        $payload['exam_test_id'] = (int) $request->input('exam_test_id', $skill->exam_test_id);
+        $payload['skill_type'] = $skillType;
+        $payload['name'] = $request->input('name', $skill->name);
+        $payload['description'] = $request->input('description', $skill->description);
+        $payload['time_limit'] = (int) $request->input('time_limit', $skill->time_limit);
+        $payload['is_active'] = $request->has('is_active') ? true : (bool) $skill->is_active;
+        $payload['is_online'] = $request->has('is_online');
+        $payload['image'] = $this->previewUploadedFilePath($request, 'image', 'preview/skills/images') ?? $skill->image;
+        $payload['audio_file'] = $this->previewUploadedFilePath($request, 'audio_file', 'preview/skills/audio') ?? $skill->audio_file;
+        $payload['sections'] = array_values(array_map(
+            fn ($sectionData, $sectionIndex) => $this->buildPreviewSectionPayload(
+                $skill,
+                is_array($sectionData) ? $sectionData : [],
+                (int) $sectionIndex,
+                $request,
+                $skillType
+            ),
+            $sectionsData,
+            array_keys($sectionsData)
+        ));
+        $payload['admin_preview'] = true;
+
+        return $payload;
+    }
+
+    private function buildPreviewSectionPayload(
+        ExamSkill $skill,
+        array $sectionData,
+        int $sectionIndex,
+        Request $request,
+        string $skillType
+    ): array {
+        $sectionId = $this->nullableInteger($sectionData['id'] ?? null);
+        $existingSection = $sectionId ? $skill->sections->firstWhere('id', $sectionId) : null;
+        $sectionPayload = $existingSection ? $existingSection->toArray() : [];
+        $previewSectionId = $sectionId ?: $this->previewSectionId($sectionIndex);
+        $sectionAudio = $this->previewUploadedFilePath(
+            $request,
+            "sections.{$sectionIndex}.audio_file",
+            'preview/sections/audio'
+        );
+
+        $sectionPayload['id'] = $previewSectionId;
+        $sectionPayload['exam_skill_id'] = $skill->id;
+        $sectionPayload['title'] = $sectionData['title'] ?? ($sectionPayload['title'] ?? '');
+        $sectionPayload['content'] = $sectionData['content'] ?? ($sectionPayload['content'] ?? '');
+        $sectionPayload['feedback'] = $sectionData['feedback'] ?? ($sectionPayload['feedback'] ?? '');
+        $sectionPayload['content_format'] = $sectionData['content_format'] ?? ($sectionPayload['content_format'] ?? 'text');
+        $sectionPayload['audio_file'] = $sectionAudio ?? ($sectionPayload['audio_file'] ?? null);
+        $sectionPayload['metadata'] = is_array($sectionPayload['metadata'] ?? null) ? $sectionPayload['metadata'] : [];
+        $sectionPayload['is_active'] = true;
+        $sectionPayload['filters'] = $existingSection ? $existingSection->filters->toArray() : [];
+
+        if ($skillType === 'writing') {
+            $directQuestions = is_array($sectionData['direct_questions'] ?? null)
+                ? $sectionData['direct_questions']
+                : [];
+
+            $sectionPayload['question_groups'] = [];
+            $sectionPayload['questions'] = array_values(array_map(
+                fn ($questionData, $questionIndex) => $this->buildPreviewDirectQuestionPayload(
+                    $existingSection,
+                    is_array($questionData) ? $questionData : [],
+                    $previewSectionId,
+                    $sectionIndex,
+                    (int) $questionIndex
+                ),
+                $directQuestions,
+                array_keys($directQuestions)
+            ));
+
+            return $sectionPayload;
+        }
+
+        $groupsData = is_array($sectionData['groups'] ?? null) ? $sectionData['groups'] : [];
+        $sectionPayload['question_groups'] = array_values(array_map(
+            fn ($groupData, $groupIndex) => $this->buildPreviewQuestionGroupPayload(
+                $existingSection,
+                is_array($groupData) ? $groupData : [],
+                $previewSectionId,
+                $sectionIndex,
+                (int) $groupIndex
+            ),
+            $groupsData,
+            array_keys($groupsData)
+        ));
+        $sectionPayload['questions'] = [];
+
+        return $sectionPayload;
+    }
+
+    private function buildPreviewQuestionGroupPayload(
+        $existingSection,
+        array $groupData,
+        int $sectionId,
+        int $sectionIndex,
+        int $groupIndex
+    ): array {
+        $groupId = $this->nullableInteger($groupData['id'] ?? null);
+        $existingGroup = $existingSection && $groupId
+            ? $existingSection->questionGroups->firstWhere('id', $groupId)
+            : null;
+        $groupPayload = $existingGroup ? $existingGroup->toArray() : [];
+        $previewGroupId = $groupId ?: $this->previewGroupId($sectionIndex, $groupIndex);
+        $questionType = $groupData['question_type'] ?? ($groupPayload['question_type'] ?? 'multiple_choice');
+        $options = is_array($groupPayload['options'] ?? null) ? $groupPayload['options'] : [];
+        $questionsData = is_array($groupData['questions'] ?? null) ? $groupData['questions'] : [];
+
+        if (array_key_exists('number_of_options', $groupData)) {
+            $options['number_of_options'] = (int) $groupData['number_of_options'];
+        }
+
+        $groupPayload['id'] = $previewGroupId;
+        $groupPayload['exam_section_id'] = $sectionId;
+        $groupPayload['title'] = $groupData['title'] ?? ($groupPayload['title'] ?? null);
+        $groupPayload['content'] = $groupData['content'] ?? ($groupPayload['content'] ?? '');
+        $groupPayload['question_type'] = $questionType;
+        $groupPayload['instructions'] = $groupData['instructions'] ?? ($groupPayload['instructions'] ?? null);
+        $groupPayload['options'] = $options;
+        $groupPayload['is_active'] = true;
+        $groupPayload['questions'] = array_values(array_map(
+            fn ($questionData, $questionIndex) => $this->buildPreviewGroupedQuestionPayload(
+                $existingGroup,
+                is_array($questionData) ? $questionData : [],
+                $sectionId,
+                $previewGroupId,
+                $questionType,
+                $sectionIndex,
+                $groupIndex,
+                (int) $questionIndex
+            ),
+            $questionsData,
+            array_keys($questionsData)
+        ));
+
+        return $groupPayload;
+    }
+
+    private function buildPreviewGroupedQuestionPayload(
+        $existingGroup,
+        array $questionData,
+        int $sectionId,
+        int $groupId,
+        string $groupQuestionType,
+        int $sectionIndex,
+        int $groupIndex,
+        int $questionIndex
+    ): array {
+        $questionId = $this->nullableInteger($questionData['id'] ?? null);
+        $existingQuestion = $existingGroup && $questionId
+            ? $existingGroup->questions->firstWhere('id', $questionId)
+            : null;
+        $questionPayload = $existingQuestion ? $existingQuestion->toArray() : [];
+        $metadata = is_array($questionPayload['metadata'] ?? null) ? $questionPayload['metadata'] : [];
+
+        $metadata['question_type'] = $questionData['question_type'] ?? $groupQuestionType;
+        $metadata['answer_label'] = $questionData['answer_label'] ?? ($metadata['answer_label'] ?? null);
+        $metadata['allow_multiple_selection'] = !empty($questionData['allow_multiple_selection']);
+        $metadata['count_each_correct'] = !empty($questionData['count_each_correct']);
+
+        if (isset($questionData['answers']) && is_array($questionData['answers'])) {
+            $metadata['answers'] = $this->normalizePreviewAnswers($questionData['answers']);
+        } elseif (!isset($metadata['answers'])) {
+            $metadata['answers'] = [];
+        }
+
+        $questionPayload['id'] = $questionId ?: $this->previewQuestionId($sectionIndex, $groupIndex, $questionIndex);
+        $questionPayload['exam_question_group_id'] = $groupId;
+        $questionPayload['exam_section_id'] = null;
+        $questionPayload['content'] = $questionData['content'] ?? ($questionPayload['content'] ?? '');
+        $questionPayload['answer_content'] = $questionData['answer_content'] ?? ($questionPayload['answer_content'] ?? null);
+        $questionPayload['point'] = $questionData['point'] ?? ($questionPayload['point'] ?? 1);
+        $questionPayload['question_span'] = (int) ($questionData['question_span'] ?? ($questionPayload['question_span'] ?? 1));
+        $questionPayload['feedback'] = $questionData['feedback'] ?? ($questionPayload['feedback'] ?? null);
+        $questionPayload['metadata'] = $metadata;
+        $questionPayload['is_active'] = true;
+
+        return $questionPayload;
+    }
+
+    private function buildPreviewDirectQuestionPayload(
+        $existingSection,
+        array $questionData,
+        int $sectionId,
+        int $sectionIndex,
+        int $questionIndex
+    ): array {
+        $questionId = $this->nullableInteger($questionData['id'] ?? null);
+        $existingQuestion = $existingSection && $questionId
+            ? $existingSection->questions->first(fn ($question) =>
+                (int) $question->id === $questionId && $question->exam_question_group_id === null
+            )
+            : null;
+        $questionPayload = $existingQuestion ? $existingQuestion->toArray() : [];
+
+        $questionPayload['id'] = $questionId ?: $this->previewQuestionId($sectionIndex, 0, $questionIndex);
+        $questionPayload['exam_question_group_id'] = null;
+        $questionPayload['exam_section_id'] = $sectionId;
+        $questionPayload['content'] = $questionData['content'] ?? ($questionPayload['content'] ?? '');
+        $questionPayload['answer_content'] = $questionData['answer_content'] ?? ($questionPayload['answer_content'] ?? null);
+        $questionPayload['point'] = $questionData['point'] ?? ($questionPayload['point'] ?? 1);
+        $questionPayload['feedback'] = $questionData['feedback'] ?? ($questionPayload['feedback'] ?? null);
+        $questionPayload['hint'] = $questionData['hint'] ?? ($questionPayload['hint'] ?? null);
+        $questionPayload['metadata'] = is_array($questionPayload['metadata'] ?? null) ? $questionPayload['metadata'] : [];
+        $questionPayload['is_active'] = true;
+
+        return $questionPayload;
+    }
+
+    private function normalizePreviewAnswers(array $answers): array
+    {
+        return array_values(array_map(function ($answer) {
+            $answer = is_array($answer) ? $answer : ['content' => $answer];
+            $answer['content'] = $answer['content'] ?? '';
+            $answer['feedback'] = $answer['feedback'] ?? '';
+            $answer['is_correct'] = !empty($answer['is_correct']);
+
+            return $answer;
+        }, array_values($answers)));
+    }
+
+    private function previewUploadedFilePath(Request $request, string $key, string $directory): ?string
+    {
+        $file = $request->file($key);
+
+        if (!$file || is_array($file) || !$file->isValid()) {
+            return null;
+        }
+
+        return $file->store($directory, 'public');
+    }
+
+    private function nullableInteger($value): ?int
+    {
+        return $value === null || $value === '' ? null : (int) $value;
+    }
+
+    private function previewSectionId(int $sectionIndex): int
+    {
+        return -($sectionIndex + 1);
+    }
+
+    private function previewGroupId(int $sectionIndex, int $groupIndex): int
+    {
+        return -(1000 + ($sectionIndex * 100) + $groupIndex + 1);
+    }
+
+    private function previewQuestionId(int $sectionIndex, int $groupIndex, int $questionIndex): int
+    {
+        return -(100000 + ($sectionIndex * 10000) + ($groupIndex * 100) + $questionIndex + 1);
     }
 
     private function normalizeSectionQuestionPayload(Request $request): void

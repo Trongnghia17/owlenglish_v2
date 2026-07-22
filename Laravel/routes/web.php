@@ -88,6 +88,7 @@ Route::middleware(['auth', 'role:1,2,3,4,5'])->prefix('admin')->name('admin.')->
     Route::get('skills/{skill}/import-template', [SkillImportController::class, 'template'])->name('skills.import-template');
     Route::post('skills/{skill}/import/preview', [SkillImportController::class, 'preview'])->name('skills.import.preview');
     Route::post('skills/{skill}/import/confirm', [SkillImportController::class, 'confirm'])->name('skills.import.confirm');
+    Route::post('skills/{skill}/preview-current', [SkillController::class, 'previewCurrent'])->name('skills.preview-current');
     Route::resource('skills', SkillController::class);
     Route::patch('skills/{skill}/toggle-active', [SkillController::class, 'toggleActive'])->name('skills.toggle-active');
     Route::get('api/tests-by-exam', [SkillController::class, 'getTestsByExam'])->name('api.tests-by-exam');

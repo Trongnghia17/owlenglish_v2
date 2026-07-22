@@ -5,12 +5,13 @@
                                 <h5 class="mb-0"><i class="bi bi-collection me-2"></i>{{ $skill->isSpeaking() ? 'Parts' : 'Sections' }} & Questions Builder
                                 </h5>
                                 <div class="d-flex align-items-center flex-wrap gap-2">
-                                    @if (!empty($studentPreviewUrl))
-                                        <a href="{{ $studentPreviewUrl }}" target="_blank" rel="noopener"
-                                            class="btn btn-sm btn-outline-info"
-                                            title="Mở giao diện làm bài của học viên với dữ liệu đã lưu">
-                                            <i class="bi bi-eye me-1"></i>Preview bản đã lưu
-                                        </a>
+                                    @if (!empty($studentPreviewEndpoint))
+                                        <button type="button" class="btn btn-sm btn-outline-info"
+                                            data-action="preview-current"
+                                            data-preview-url="{{ $studentPreviewEndpoint }}"
+                                            title="Mở giao diện làm bài của học viên với dữ liệu hiện tại trên form">
+                                            <i class="bi bi-eye me-1"></i>Preview bản hiện tại
+                                        </button>
                                     @endif
                                     <button type="button" class="btn btn-sm btn-outline-primary"
                                         data-action="add-section">

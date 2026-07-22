@@ -120,7 +120,8 @@
                         'move-answer-down': () => moveAnswer(btn, 1),
                         'add-multiple-answers': () => addMultipleAnswers(btn),
                         'add-shared-matching-option': () => addSharedMatchingOption(btn),
-                        'delete-shared-matching-option': () => deleteSharedMatchingOption(btn)
+                        'delete-shared-matching-option': () => deleteSharedMatchingOption(btn),
+                        'preview-current': () => previewCurrent(btn)
                     };
 
                     if (actions[action]) {
@@ -202,13 +203,72 @@
                     initializeSharedMatchingBuilders();
                 });
 
-                document.getElementById('skillForm')?.addEventListener('submit', function () {
+                const skillForm = document.getElementById('skillForm');
+
+                skillForm?.addEventListener('submit', syncSkillFormBeforeSend);
+
+                function syncSkillFormBeforeSend() {
                     document.querySelectorAll('.question-group-item').forEach(groupItem => {
                         if (isSharedMatchingType(groupItem.querySelector('.group-question-type-select')?.value)) {
                             syncSharedMatchingPayload(groupItem);
                         }
                     });
-                });
+                }
+
+                async function previewCurrent(btn) {
+                    if (!skillForm || !btn?.dataset.previewUrl) return;
+
+                    syncSkillFormBeforeSend();
+
+                    const previewWindow = window.open('about:blank', '_blank');
+                    if (previewWindow) {
+                        previewWindow.opener = null;
+                        previewWindow.document.title = 'Đang tạo preview';
+                        previewWindow.document.body.innerHTML = '<div style="font-family: Arial, sans-serif; padding: 24px;">Đang tạo preview...</div>';
+                    }
+
+                    const originalHtml = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang preview';
+
+                    try {
+                        const formData = new FormData(skillForm);
+                        formData.delete('_method');
+
+                        const response = await fetch(btn.dataset.previewUrl, {
+                            method: 'POST',
+                            body: formData,
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        const data = await response.json().catch(() => ({}));
+
+                        if (!response.ok || !data.url) {
+                            const firstError = data.errors
+                                ? Object.values(data.errors).flat().find(Boolean)
+                                : null;
+
+                            throw new Error(firstError || data.message || 'Không thể tạo preview.');
+                        }
+
+                        if (previewWindow) {
+                            previewWindow.location.href = data.url;
+                        } else {
+                            window.open(data.url, '_blank', 'noopener');
+                        }
+                    } catch (error) {
+                        if (previewWindow) {
+                            previewWindow.document.body.innerHTML = `<div style="font-family: Arial, sans-serif; padding: 24px; color: #b42318;">${escapeHtml(error.message || 'Không thể tạo preview.')}</div>`;
+                        }
+
+                        alert(error.message || 'Không thể tạo preview.');
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                }
 
                 function optionLetter(index) {
                     let value = index + 1;
