@@ -163,7 +163,7 @@
                         if (countEachInput) countEachInput.checked = span > 1;
                         updateAllQuestionNumbers();
                     }
-                    
+
                     // Handle group question type select (for Table Selection)
                     if (e.target.matches('.group-question-type-select')) {
                         const groupItem = e.target.closest('.question-group-item');
@@ -433,10 +433,15 @@
                         const targetRect = target.getBoundingClientRect();
                         const top = scrollBody.scrollTop + targetRect.top - bodyRect.top - 8;
 
+                        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+                        const isLongJump = Math.abs(scrollBody.scrollTop - top) > scrollBody.clientHeight;
+
                         scrollBody.scrollTo({
                             top,
-                            behavior: 'smooth'
+                            behavior: prefersReducedMotion || isLongJump ? 'auto' : 'smooth'
                         });
+
+                        window.requestAnimationFrame(() => queueEditorsNearNavigationTarget(target));
 
                         history.replaceState(null, '', `#${targetId}`);
                     });
@@ -606,7 +611,7 @@
                     const isWriting = skillType === 'writing';
                     // Determine which questions container to show
                     const questionsContainerHTML = isWriting ? `
-                    
+
                         <div class="direct-questions-container mt-4">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h6>Questions</h6>
@@ -1009,7 +1014,7 @@
                                 </a>${directQuestionsHtml}
                             </div>`;
                         }
-                        
+
 
                         // Otherwise check for question groups (Listening/Reading/Speaking)
                         const groups = section.querySelectorAll('.question-group-item');
@@ -1055,7 +1060,8 @@
                 const lazyEditorQueued = new Set();
                 let activeLazyEditors = 0;
                 let lazyEditorObserver = null;
-                const maxConcurrentLazyEditors = 2;
+                let lazyEditorQueueScheduled = false;
+                const maxConcurrentLazyEditors = 1;
 
                 // Register editors lazily. Creating every CKEditor at once makes long tests very slow.
                 function initializeAllEditors() {
@@ -1071,7 +1077,7 @@
                             });
                         }, {
                             root: scrollBody || null,
-                            rootMargin: '600px 0px',
+                            rootMargin: '180px 0px',
                             threshold: 0
                         });
                     }
@@ -1119,7 +1125,7 @@
 
                     lazyEditorQueued.add(editorDiv);
                     prioritize ? lazyEditorQueue.unshift(editorDiv) : lazyEditorQueue.push(editorDiv);
-                    processLazyEditorQueue();
+                    prioritize ? processLazyEditorQueue() : scheduleLazyEditorQueue();
                 }
 
                 function queueEditorById(elementId, prioritize = true) {
@@ -1131,6 +1137,8 @@
                 }
 
                 function processLazyEditorQueue() {
+                    lazyEditorQueueScheduled = false;
+
                     while (activeLazyEditors < maxConcurrentLazyEditors && lazyEditorQueue.length > 0) {
                         const editorDiv = lazyEditorQueue.shift();
                         lazyEditorQueued.delete(editorDiv);
@@ -1151,11 +1159,35 @@
                 }
 
                 function scheduleLazyEditorQueue() {
+                    if (lazyEditorQueueScheduled) return;
+
+                    lazyEditorQueueScheduled = true;
+                    const runQueue = () => {
+                        lazyEditorQueueScheduled = false;
+                        processLazyEditorQueue();
+                    };
+
                     if ('requestIdleCallback' in window) {
-                        window.requestIdleCallback(processLazyEditorQueue, { timeout: 500 });
+                        window.requestIdleCallback(runQueue, { timeout: 700 });
                     } else {
-                        setTimeout(processLazyEditorQueue, 50);
+                        setTimeout(runQueue, 80);
                     }
+                }
+
+                function queueEditorsNearNavigationTarget(target) {
+                    const scrollBody = document.querySelector('.sections-builder-scroll-body');
+                    const bodyRect = scrollBody?.getBoundingClientRect();
+                    const lowerBound = bodyRect ? bodyRect.top - 40 : 0;
+                    const upperBound = bodyRect ? bodyRect.bottom + 80 : window.innerHeight + 80;
+                    const editors = Array.from(target.querySelectorAll('[id$="-editor"]'))
+                        .filter(editorDiv => isRichTextEditorElement(editorDiv) && !isEditorInitialized(editorDiv))
+                        .filter(editorDiv => {
+                            const rect = editorDiv.getBoundingClientRect();
+                            return rect.bottom >= lowerBound && rect.top <= upperBound;
+                        })
+                        .slice(0, 2);
+
+                    editors.forEach(editorDiv => queueLazyEditor(editorDiv, true));
                 }
 
                 function initQuillEditor(elementId, forceQuill = false) {
