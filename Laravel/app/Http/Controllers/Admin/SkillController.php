@@ -253,8 +253,16 @@ class SkillController extends Controller
         }
 
         $questionTypeLabels = self::questionTypeLabels();
+        $studentPreviewUrl = $this->studentPreviewUrl($skill);
 
-        return view('admin.skills.edit', compact('skill', 'exams', 'skillFilters', 'questionTypeOptions', 'questionTypeLabels'));
+        return view('admin.skills.edit', compact(
+            'skill',
+            'exams',
+            'skillFilters',
+            'questionTypeOptions',
+            'questionTypeLabels',
+            'studentPreviewUrl'
+        ));
     }
 
     /**
@@ -356,7 +364,7 @@ class SkillController extends Controller
 
         // Extract sections data before updating skill
         $sectionsData = $validated['sections'] ?? [];
-        
+
         unset($validated['sections']);
         // Update skill basic info
         $skill->update($validated);
@@ -366,6 +374,21 @@ class SkillController extends Controller
 
         return redirect()->route('admin.skills.index')
             ->with('success', 'Skill đã được cập nhật thành công!');
+    }
+
+    private function studentPreviewUrl(ExamSkill $skill): string
+    {
+        $skill->loadMissing('examTest.exam');
+
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
+        $skillType = strtolower($skill->skill_type ?: 'reading');
+        $examType = strtolower((string) ($skill->examTest?->exam?->type ?? ''));
+
+        $path = $examType === 'toeic'
+            ? "/toeic-{$skillType}/{$skill->id}"
+            : "/exam/full/{$skill->id}/test/{$skillType}";
+
+        return "{$frontendUrl}{$path}?preview=admin";
     }
 
     private function normalizeSectionQuestionPayload(Request $request): void

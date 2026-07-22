@@ -1,4 +1,5 @@
 import api from '@/lib/axios';
+import { isAdminPreviewMode } from '../utils/adminPreview';
 
 // Lấy danh sách exams
 export const getExams = (params) => 
@@ -48,12 +49,22 @@ export const getSectionFilters = (params) =>
   api.get('/api/public/section-filters', { params });
 
 // Submit test result
-export const submitTestResult = (data) => 
-  api.post('/api/test-results/submit', data);
+export const submitTestResult = (data) => {
+  if (isAdminPreviewMode()) {
+    return Promise.reject(new Error('ADMIN_PREVIEW_MODE'));
+  }
+
+  return api.post('/api/test-results/submit', data);
+};
 
 // Save test draft (auto-save)
-export const saveTestDraft = (data) => 
-  api.post('/api/test-results/draft', data);
+export const saveTestDraft = (data) => {
+  if (isAdminPreviewMode()) {
+    return Promise.resolve({ data: { success: true, preview: true } });
+  }
+
+  return api.post('/api/test-results/draft', data);
+};
 
 // Get test result by ID
 export const getTestResult = (id) => 

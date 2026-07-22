@@ -96,6 +96,20 @@
     flex-shrink: 0;
 }
 
+.test-layout__preview-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid #BAE6FD;
+    border-radius: 999px;
+    background: #F0F9FF;
+    color: #0369A1;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 /* Font Size Control */
 .test-layout__font-size-wrapper {
     position: relative;

@@ -1,13 +1,22 @@
                     <!-- Sections Builder Card -->
                     <div id="sections-builder" class="card">
                         <div class="card-header bg-light sections-builder-sticky-header">
-                            <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <h5 class="mb-0"><i class="bi bi-collection me-2"></i>{{ $skill->isSpeaking() ? 'Parts' : 'Sections' }} & Questions Builder
                                 </h5>
-                                <button type="button" class="btn btn-sm btn-outline-primary"
-                                    data-action="add-section">
-                                    <i class="bi bi-plus-circle me-1"></i>Add {{ $sectionLabel }}
-                                </button>
+                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                    @if (!empty($studentPreviewUrl))
+                                        <a href="{{ $studentPreviewUrl }}" target="_blank" rel="noopener"
+                                            class="btn btn-sm btn-outline-info"
+                                            title="Mở giao diện làm bài của học viên với dữ liệu đã lưu">
+                                            <i class="bi bi-eye me-1"></i>Preview bản đã lưu
+                                        </a>
+                                    @endif
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                        data-action="add-section">
+                                        <i class="bi bi-plus-circle me-1"></i>Add {{ $sectionLabel }}
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div class="card-body sections-builder-scroll-body">

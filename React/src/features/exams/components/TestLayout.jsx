@@ -11,6 +11,7 @@ import notDoneImg from '@/assets/images/cuchuaxong.png'
 import congratulationImg from '@/assets/images/cuchucmung.png';
 import './TestLayout.css';
 import { getNotes, createNote, updateNote, deleteNote } from '../api/notes.api';
+import { isAdminPreviewMode } from '../utils/adminPreview';
 
 const hasAnswerValue = (answer) => {
   if (Array.isArray(answer)) {
@@ -39,6 +40,7 @@ export default function TestLayout({
   onFontSizeChange
 }) {
   const navigate = useNavigate();
+  const isAdminPreview = isAdminPreviewMode();
   const [internalFontSize, setInternalFontSize] = useState('normal');
   const [showFontSizeModal, setShowFontSizeModal] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -68,6 +70,7 @@ export default function TestLayout({
 
   // Load notes from API
   useEffect(() => {
+    if (isAdminPreview) return;
     if (!testId) return;
 
     const loadNotes = async () => {
@@ -94,7 +97,7 @@ export default function TestLayout({
     };
 
     loadNotes();
-  }, [testId, testType]);
+  }, [isAdminPreview, testId, testType]);
 
   // Keep latest handleSubmit without forcing timer effect to re-run.
   const handleSubmitRef = useRef(null);
@@ -137,6 +140,8 @@ export default function TestLayout({
 
   // Timer countdown
   useEffect(() => {
+    if (isAdminPreview) return;
+
     const timer = setInterval(() => {
       setTimeRemaining((prev) => {
         if (prev <= 0) {
@@ -149,7 +154,7 @@ export default function TestLayout({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [setTimeRemaining]);
+  }, [isAdminPreview, setTimeRemaining]);
 
   // Xác nhận nộp bài
   const confirmSubmit = () => {
@@ -396,6 +401,12 @@ export default function TestLayout({
           </div>
         </div>
         <div className="test-layout__header-right">
+          {isAdminPreview && (
+            <span className="test-layout__preview-badge">
+              Admin preview
+            </span>
+          )}
+
           {/* Nút Ghi chú */}
           <button
             className={`test-layout__note-toggle-btn ${showNotesPanel ? 'active' : ''}`}
@@ -490,7 +501,7 @@ export default function TestLayout({
             <img src={clockIcon} alt="" />
             <span>{formatTime(getDisplayTime())}</span>
           </div>
-          {onSubmit && (
+          {onSubmit && !isAdminPreview && (
             <button className="test-layout__submit-button-header" onClick={handleSubmit}>
               Nộp bài
             </button>
