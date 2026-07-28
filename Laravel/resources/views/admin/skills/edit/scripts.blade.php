@@ -304,6 +304,33 @@
                     return Math.max(0, answers.findIndex((_, answerIndex) => optionLetter(answerIndex) === legacyAnswer));
                 }
 
+                function getExistingCorrectAnswerFeedback(questionItem) {
+                    const answers = Array.from(questionItem.querySelectorAll('.answers-list .answer-item'));
+                    const correctIndex = getExistingCorrectIndex(questionItem);
+                    const correctFeedback = answers[correctIndex]?.querySelector('[name$="[feedback]"]')?.value || '';
+
+                    if (correctFeedback) {
+                        return correctFeedback;
+                    }
+
+                    return questionItem.querySelector('.shared-matching-answer-feedback')?.value
+                        || questionItem.querySelector('.shared-matching-question-feedback')?.value
+                        || questionItem.querySelector('.question-feedback-source')?.value
+                        || '';
+                }
+
+                function getSharedMatchingFeedbackEditorId(questionItem, questionIndex = 0) {
+                    const path = getQuestionPath(questionItem);
+                    const match = path.match(/^sections\[(\d+)\]\[groups\]\[(\d+)\]\[questions\]\[(\d+)\]/i);
+
+                    if (match) {
+                        return `shared-matching-feedback-${match[1]}-${match[2]}-${match[3]}`;
+                    }
+
+                    return `shared-matching-feedback-${questionItem?.id || 'question'}-${questionIndex}`
+                        .replace(/[^A-Za-z0-9_-]/g, '-');
+                }
+
                 function sharedMatchingOptionRow(option = {}, index = 0) {
                     return `<div class="shared-matching-option-row row g-2 align-items-center mb-2">
                         <div class="col-auto"><span class="badge text-bg-primary shared-matching-letter">${optionLetter(index)}</span></div>
@@ -338,6 +365,9 @@
                     const correctIndexes = Array.from(groupItem.querySelectorAll('.question-item')).map(question =>
                         question.querySelector('.shared-matching-correct-select')?.value ?? getExistingCorrectIndex(question)
                     );
+                    const answerFeedbacks = Array.from(groupItem.querySelectorAll('.question-item')).map(question =>
+                        question.querySelector('.shared-matching-answer-feedback')?.value ?? getExistingCorrectAnswerFeedback(question)
+                    );
 
                     if (!oldBuilder) {
                         questionsContainer.insertAdjacentHTML('beforebegin', `<div class="shared-matching-builder card border-primary-subtle mb-3">
@@ -357,7 +387,7 @@
                     if (!oldBuilder) {
                         optionsList.innerHTML = (existingOptions.length ? existingOptions : [{}, {}]).map(sharedMatchingOptionRow).join('');
                     }
-                    refreshSharedMatchingQuestionSelects(groupItem, correctIndexes);
+                    refreshSharedMatchingQuestionSelects(groupItem, correctIndexes, answerFeedbacks);
                 }
 
                 function initializeSharedMatchingBuilders() {
@@ -389,18 +419,36 @@
                     refreshSharedMatchingQuestionSelects(groupItem);
                 }
 
-                function refreshSharedMatchingQuestionSelects(groupItem, preferredValues = []) {
+                function refreshSharedMatchingQuestionSelects(groupItem, preferredValues = [], preferredFeedbacks = []) {
                     if (!groupItem || !isSharedMatchingType(groupItem.querySelector('.group-question-type-select')?.value)) return;
                     const config = matchingTypeConfig[groupItem.querySelector('.group-question-type-select').value];
                     const options = Array.from(groupItem.querySelectorAll('.shared-matching-option-content')).map(input => input.value);
                     groupItem.querySelectorAll('.question-item').forEach((questionItem, questionIndex) => {
                         let holder = questionItem.querySelector('.shared-matching-correct-holder');
                         const currentValue = preferredValues[questionIndex] ?? holder?.querySelector('select')?.value ?? 0;
+                        const currentFeedback = preferredFeedbacks[questionIndex]
+                            ?? holder?.querySelector('.shared-matching-answer-feedback')?.value
+                            ?? getExistingCorrectAnswerFeedback(questionItem);
+                        const feedbackEditorId = getSharedMatchingFeedbackEditorId(questionItem, questionIndex);
                         if (!holder) {
                             questionItem.querySelector('.answers-list-section')?.insertAdjacentHTML('beforebegin', '<div class="mb-3 shared-matching-correct-holder"></div>');
                             holder = questionItem.querySelector('.shared-matching-correct-holder');
                         }
                         if (!holder) return;
+                        queueMicrotask(() => {
+                            if (!holder.isConnected || holder.querySelector('.shared-matching-answer-feedback')) {
+                                return;
+                            }
+
+                            holder.insertAdjacentHTML('beforeend', `
+                                <div class="mt-2">
+                                    <label class="form-label small fw-semibold">Answer Feedback</label>
+                                    <input type="hidden" id="${feedbackEditorId}" class="shared-matching-answer-feedback" value="${escapeHtml(currentFeedback)}">
+                                    <div id="${feedbackEditorId}-editor" class="shared-matching-answer-feedback-editor" style="background: white;"></div>
+                                </div>
+                            `);
+                            registerLazyEditors(holder);
+                        });
                         holder.innerHTML = `<label class="form-label small fw-semibold">${config.questionLabel}</label>
                             <select class="form-select form-select-sm shared-matching-correct-select">${options.map((content, index) => `<option value="${index}" ${Number(currentValue) === index ? 'selected' : ''}>${optionLetter(index)} — ${escapeHtml(content || '(chưa nhập nội dung)')}</option>`).join('')}</select>`;
                     });
@@ -417,14 +465,19 @@
                         const path = getQuestionPath(questionItem);
                         if (!path) return;
                         const correctIndex = Number(questionItem.querySelector('.shared-matching-correct-select')?.value || 0);
+                        const answerFeedback = questionItem.querySelector('.shared-matching-answer-feedback')?.value || '';
                         const answersSection = questionItem.querySelector('.answers-list-section');
                         const answersList = answersSection?.querySelector('.answers-list');
                         if (!answersList) return;
-                        answersList.innerHTML = options.map((option, index) => `
+                        answersList.innerHTML = options.map((option, index) => {
+                            const feedback = index === correctIndex ? answerFeedback : option.feedback;
+
+                            return `
                             <input type="hidden" name="${path}[answers][${index}][letter]" value="${escapeHtml(option.letter)}">
                             <input type="hidden" name="${path}[answers][${index}][content]" value="${escapeHtml(option.content)}">
-                            <input type="hidden" name="${path}[answers][${index}][feedback]" value="${escapeHtml(option.feedback)}">
-                            ${index === correctIndex ? `<input type="hidden" name="${path}[answers][${index}][is_correct]" value="1">` : ''}`).join('');
+                            <input type="hidden" name="${path}[answers][${index}][feedback]" value="${escapeHtml(feedback)}">
+                            ${index === correctIndex ? `<input type="hidden" name="${path}[answers][${index}][is_correct]" value="1">` : ''}`;
+                        }).join('');
                         answersSection.querySelector(':scope > .mt-3')?.remove();
                         questionItem.querySelectorAll('.question-type-select').forEach(select => select.value = type);
 
@@ -441,6 +494,13 @@
                             legacyInput = questionItem.querySelector('input.shared-matching-answer-content');
                         }
                         legacyInput.value = options[correctIndex]?.letter || '';
+
+                        let feedbackInput = questionItem.querySelector(`input.shared-matching-question-feedback[name="${path}[feedback]"]`);
+                        if (!feedbackInput) {
+                            questionItem.insertAdjacentHTML('beforeend', `<input type="hidden" class="shared-matching-question-feedback" name="${path}[feedback]">`);
+                            feedbackInput = questionItem.querySelector('input.shared-matching-question-feedback');
+                        }
+                        feedbackInput.value = answerFeedback;
                     });
                 }
 
@@ -1112,6 +1172,7 @@
                     'question-content-',
                     'answer-content-',
                     'answer-feedback-',
+                    'shared-matching-feedback-',
                     'direct-question-content-',
                     'direct-answer-',
                     'direct-feedback-'

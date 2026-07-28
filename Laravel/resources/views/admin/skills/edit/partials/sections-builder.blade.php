@@ -491,6 +491,9 @@
                                                                                             <div
                                                                                                 id="question-content-{{ $sectionIndex }}-{{ $groupIndex }}-{{ $qIndex }}-editor">
                                                                                             </div>
+                                                                                            <input type="hidden"
+                                                                                                class="question-feedback-source"
+                                                                                                value="{{ old('sections.' . $sectionIndex . '.groups.' . $groupIndex . '.questions.' . $qIndex . '.feedback', $question->feedback) }}">
                                                                                         </div>
 
                                                                                         <!-- Points -->
